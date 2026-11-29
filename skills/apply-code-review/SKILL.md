@@ -63,11 +63,11 @@ RULE @authorization_boundary:
 
 RULE @no_change_no_noise:
   WHEN: no_substantive_change_since_last_apply
-  MUST: reply_checked_only
+  MUST: [reply_checked_only, retain_any_blocker_and_resume_condition]
   MUST_NOT: [touch_files_or_refresh_timestamps,
              duplicate_sdlc_events,
              reapply_patches_for_confirmed_same_issue,
-             start_next_review_round_automatically]
+             recommend_a_new_review_round_without_change]
 
 WORKFLOW @apply_code_review:
   DO: [locate_report_plan_and_prior_dispositions,
@@ -79,7 +79,7 @@ WORKFLOW @apply_code_review:
        verify_each_fix_then_run_merged_affected_checks,
        writeback_records_and_sync_authorized_plan_changes,
        commit_per_convention_and_register_fix_sha_when_authorized,
-       reread_records_check_final_diff_and_hand_back_to_review_code]
+       reread_records_check_final_diff_and_determine_next_action]
   OUTPUT: repair_dispositions_in_implementation_records
 ```
 
@@ -269,11 +269,18 @@ RULE @delivery_content:
 
 RULE @review_handback:
   MUST: |
-    代码评审是验收守门：修复后一律交回复审，由它判定通过验收或继续修改。
-    结尾提示用 `review-code <计划路径>` 复审，按当前客户端的技能调用写法给出
-    可直接复制的命令（如 Codex `$review-code`、Claude Code `/review-code`），
-    路径填实际文件；有待用户决定的项一并列出，可在复审前决定。
-  MUST_NOT: start_re_review_by_itself
+    最终回复先报「可复审」或「暂不可复审」，分别说明问题处置和计划完成度。
+    沿用原评审范围，除非用户另行明确复审范围；只修部分问题不等于缩小复审范围。
+    - 可复审：回读确认所审范围内须处理的意见和补证均有最终处置，必要验证对当前
+      版本有效，所需回写和约定提交已完成。整份计划还须核对全部里程碑、退出条件
+      和约定的最终提交登记；`n/N` 满额或计划标记 `Ready` 不能代替这些证据。
+      此时才给按当前客户端写法（如 Codex `$review-code`、Claude Code `/review-code`）、
+      带实际路径和范围的命令；由独立复审判定是否通过验收。若无实质变化，
+      按 @no_change_no_noise 不重复推荐新轮次。
+    - 暂不可复审：列明剩余项、由谁处理、解除条件与续做入口，不附复审命令（即使
+      注明「解除后再跑」）。本技能负责的事项解阻后继续用同一份报告 `apply-code-review`，
+      只处理剩余修复、验证与回写；计划自身未完且不归本轮处置的工作，回对应里程碑续做。
+  MUST_NOT: [start_re_review_by_itself, claim_independent_acceptance]
 ```
 
 调用示例：
