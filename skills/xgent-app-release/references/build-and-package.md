@@ -27,6 +27,10 @@ export default defineConfig(({ command }) => ({
 
 客户端路由也要跟着走子路径（React Router 的 `basename`），否则刷新二级页面会 404。
 
+同一份产物会被同时发布到门户主机和 CDN 入口（如 `https://www.example.com/apps/<key>/`），两处页面来源不同，
+构建契约不变。产物里不要写死门户主机，也不要对 `/svc`、`/api` 发相对路径的直连请求（见 `portal-external-app` 的
+micro-app 参考）。
+
 ## 2. 产物形状：tar 根直接是 `index.html`
 
 门户解包后在**根目录**找 `index.html`，找不到就 `VALIDATION_FAILED` 拒收。
@@ -46,7 +50,7 @@ tar czf dist.tgz dist          # ❌ 全套在 dist/ 一层下面，拒收
 
 ## 3. 不需要 CORS，但可能需要 CSP
 
-前端**从不直连自己的后端**：请求经宿主的 `postMessage` 代理由宿主同源发出。
+前端**从不直连自己的后端**：请求经宿主的 `postMessage` 代理由宿主发出。
 所以别去要 CORS 放行——要了也没用。
 
 反过来，如果前端要直连**自己的域名 / 对象存储 / 第三方**，那是浏览器直发的请求，受 per-App CSP 管。

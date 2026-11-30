@@ -74,6 +74,48 @@ query：`name`（必填）、`spaceId?`、`folder?`、`onBehalfOf?`；请求体�
 
 旧版本保持可下载、可预览，原分享继续指向原版本。删除链头会把整条链置为墓碑。
 
+### 3.4 分片预签名直传（大小无需预先知道）
+
+五个控制请求都走本节上方的 Files REST 基址，带具有 `files.write` 的 TDT；分片 PUT 发往存储 URL，**不带 TDT**。服务态不传 `spaceId` 时写本 App 应用空间；只有该空间的所属 App 能传 `onBehalfOf`，值为仍有效的租户成员用户 ID。完成后成员能在「我的应用文件」打开文件。个人文件只有上传者可以管理会话；应用空间文件需要 editor。
+
+| 请求 | 请求体 | 成功的 `data` |
+| --- | --- | --- |
+| `GET /multipart/capabilities` | 无；录制前查询，不分配资源 | `{ supported, reason?, minPartBytes, maxPartBytes, maxParts, maxPartsPerRequest }`。失败原因：`exact_location_not_verified` 或 `storage_not_configured` |
+| `POST /multipart` | `{ name, contentType?, spaceId?, size?, folder?, viaApp?, onBehalfOf? }`；`size` 只用于预留配额 | `{ fileId, objectKey, minPartBytes, maxPartBytes, maxParts, maxPartsPerRequest, expiresAt }`；会话有效 24 小时 |
+| `POST /multipart/<fileId>/parts` | `{ partNumbers: [1, 2] }`；每批 1–100 个不同整数 | `{ parts: [{ partNumber, url, headers: {} }], expiresAt }`；URL 最多 900 秒且不晚于会话过期 |
+| `POST /multipart/<fileId>/complete` | `{ partCount, size?, digest?, tags? }`；`partCount` 必填，`size` 若提供须是实际总字节数；不提交 ETag | `FileDTO`（`status: "active"`） |
+| `POST /multipart/<fileId>/abort` | 无 | `{ aborted: true }`；会话不再发布，**不表示存储清理已完成** |
+
+- 片号从 1 连号，最多 10,000 片。非末片等长，5 MiB–5 GiB；末片为 1 字节至非末片大小，只有一片时最多 5 GiB。
+- 临近使用才签 URL；用 PUT 发送原始片字节，不额外签 `Content-Type` 或 checksum。片 PUT 遇网络错误、403 或 5xx 时，可有限次重新签同一片号并重传；同号以最后一次成功 PUT 为准。
+- 所有片 PUT 成功并且不再写片后再调用 complete。缺片时 `VALIDATION_FAILED` 的 `details.missingParts` 指出须补传的片；`details.unexpectedParts` 指出多传的片。多余片不能单独删除时，放弃并重建。不等长时重传相应片；服务端可能返回 `details.storageCode`。
+- complete 超时或响应不明时，用**同一 fileId 和原请求体**重放，不补传片或自动 abort；已完成会返回同一文件。明确要放弃未发布上传时，先停止或等在途 PUT 结束，再请求 abort。
+- `supported:false`、建会话返回 `MULTIPART_UPLOAD_UNSUPPORTED`，或新版端点实际返回 HTTP 404：显示录制暂不支持。HTTP 200 + `FILE_NOT_FOUND` 只是对应会话不存在；网络或存储暂时故障不是不支持。
+
+下面以服务票上传 12 MiB 为例（片文件事先切成 8 MiB 和 4 MiB；示例用 `jq` 检查业务信封）：
+
+```sh
+base="${PORTAL_BASE_URL%/}/svc/files/api/v1/files/multipart"
+# TDT 为本 App 已取得的服务票；MEMBER_ID 为目标成员 UUID。
+call() {
+  curl --fail-with-body -sS -H "Authorization: Bearer $TDT" -H 'Content-Type: application/json' "$@" |
+    jq -e 'if .ok then .data else error(.error | tostring) end'
+}
+cap=$(call "$base/capabilities") || exit 1
+printf '%s' "$cap" | jq -e '.supported' >/dev/null || exit 1
+create=$(jq -cn --arg member "$MEMBER_ID" '{name:"recording.webm", contentType:"video/webm", onBehalfOf:$member}') || exit 1
+session=$(call -X POST "$base" --data "$create") || exit 1
+id=$(printf '%s' "$session" | jq -er '.fileId') || exit 1
+parts=$(call -X POST "$base/$id/parts" --data '{"partNumbers":[1,2]}') || exit 1
+for n in 1 2; do
+  url=$(printf '%s' "$parts" | jq -er --argjson n "$n" '.parts[] | select(.partNumber == $n) | .url') || exit 1
+  curl --fail-with-body -sS -X PUT --data-binary "@part-$n" "$url" || exit 1
+done
+call -X POST "$base/$id/complete" --data '{"partCount":2,"size":12582912}'
+# 替代 complete：确认尚未发布且要放弃、在途 PUT 已停后执行
+# call -X POST "$base/$id/abort"
+```
+
 ## 4. `sdk.files.*` 速查（`@xgent/portal-sdk` 0.5.9 起）
 
 ```ts
@@ -93,6 +135,8 @@ await sdk.files.spaces.list();  await sdk.files.appSpaces.list();
 const share = await sdk.files.shares.forFile(fileId, { role: "downloader", openMode: "preview", expiresAt, password });
 ```
 
+- 浏览器 SDK：`sdk.files.uploadMultipart(file, { spaceId, folder, onProgress })`，或按顺序使用 `sdk.files.multipart.capabilities/create/parts/complete`，放弃时用 `.abort`。
+- Server SDK：用 `@xgent/portal-server-sdk` 的 Files 客户端调用 `uploadMultipart(meta, source, options?)`，或使用 `multipartCapabilities/multipartCreate/multipartParts/multipartComplete/multipartAbort`。两份 SDK 的分片方法均需要支持 §3.4 的 Files 服务。
 - `list` 不带 `spaceId` 时，用户态只列本人个人空间和所属团队空间；`via=self` 排除应用经手文件，`via=app` 是「我的应用文件」，`via=<appKey>` 只看该 App 经手的。`folder` 过滤必须同时带 `spaceId` 或 `via`。
 - 下载链接是跨源预签名 URL，用 SDK 的 `openDownload(url)`，原因见 [SDK 参考 §5.1](sdk-reference.md#51-下载文件只用-opendownload别自己写-a-hrefclick)。服务端按 fileId 缓存下载 URL（900 秒内复用）可省限流额度。
 - 分享需要用户上下文与 `files.share`，服务态调用报 403 `FORBIDDEN`。`role` 为 `viewer`/`downloader`/`editor`。
@@ -149,6 +193,7 @@ GET /<fileId>/latest  →  { head: FileDTO, isLatest: boolean, hops: number }
 | 503 | `PORTAL_UNAVAILABLE` | files 连不上门户（自省或成员核实）；不写入，退避重试 |
 | 200 | `SPACE_FORBIDDEN` / `SPACE_NOT_FOUND` / `FILE_NOT_FOUND` / `FILE_GONE` | 角色不足 / 空间不存在 / 文件不存在 / 文件已成墓碑（`GET /<id>` 仍可探测） |
 | 200 | `STORAGE_QUOTA_EXCEEDED` | 超租户存储配额，`details` 带 `limit` / `used` / `requested`；finalize 超限时 pending 草稿被删除 |
+| 200 | `MULTIPART_UPLOAD_UNSUPPORTED` | 当前实际存储位置尚不支持预签名分片；不应重试建会话，见 §3.4 |
 | 200 | `STORAGE_NOT_CONFIGURED` | 租户没自配存储且平台未开托管存储池，请租户管理员或平台处理 |
 | 200 | `STORAGE_POOL_UNREACHABLE` | 平台托管存储暂不可达，是平台故障，不要提示用户「去配置存储」 |
 | 200 | `IDEMPOTENCY_CONFLICT` / `REVISION_CONFLICT` / `REPLACE_SUPERSEDED` / `REPLACE_CONFLICT` / `REPLACE_SOURCE_GONE` | 见 §3.2、§3.3；后两者表示输给并发替换或删除，刷新后重新发起 |

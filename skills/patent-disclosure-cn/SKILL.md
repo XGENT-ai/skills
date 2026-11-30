@@ -1,6 +1,6 @@
 ---
 name: patent-disclosure-cn
-description: 'Draft or revise Chinese patent disclosures; not filings, standalone searches, or portfolio plans. Use public prior-art search as drafting input for invention, utility model, and design disclosures.'
+description: 'Draft or revise Chinese patent disclosures; not filings, standalone searches, or portfolio plans. Use public prior art as drafting input for invention, utility model, and design disclosures; deliver the final in Word.'
 license: MIT
 ---
 
@@ -28,8 +28,13 @@ license: MIT
 
 发明、实用新型都要写清**现有做法与局限 → 技术问题 → 方案 → 技术效果**，并区分必要特征和优选配置。软件或算法写明具体技术环境、数据或控制对象及实际技术作用，不把业务目标包装成技术效果。外观设计写可见设计要点及视图，不写成技术方案。
 
+从第一稿起就按代理人要读的内容取舍：保留说明本案如何实施、为何产生效果、与哪项已知做法有何区别的事实。检索工具与重试、谁提出改方向、被放弃的提案和给发明人的建议，不进正文、附录、图注或批注。修订旧稿时直接替换过时表述，不追加讨论纪要。发明本身的操作顺序和有依据的实验条件仍要写清。
+
+例如，讨论中有人说「建议你不要改成 Y」，这句话不入稿。若已核实 X 确属共有特征，可写「本发明不以 X 作为区别特征；区别在于……」，并写明材料支持的具体机制。不能把未采纳的建议倒写成「本发明排除 Y」。
+
 ## 4. 核对与交付
 
 - 逐项核对关键事实、问题与效果的因果关系、实施例或视图对正文的支撑，以及术语、图号、部件号、步骤和参数的一致性。修订已有稿时同步更新受影响章节和附图说明，不在用户未授权时覆盖原文件。
-- 默认交付可编辑 Markdown；用户指定位置或文件名时按其要求。未指定且可落盘时，在当前工作区 `outputs/patent-disclosure/` 以 `案件名称_YYYYMMDDHHmmss.md` 另存，不覆盖既有稿；只要对话文本时不落盘。需要 Word 时，仅在用户明确要求且有可用本地生成能力时，从同一稿导出，不把导出当作成文前提。
-- 关键技术事实或必需视图缺失时，把稿件标为「待补材料」，在对应处标「待确认」或「待补图」，不要称为定稿或可提交申请。交付回复给出稿件路径或正文，并简列需要发明人确认的事项；不把技能流程或自检清单写进交底书。
+- **草稿**默认用可编辑 Markdown。缺关键技术事实或必需视图时，标为「待补材料」，在对应处标「待确认」或「待补图」；在交付回复中列具体问题，不称定稿。
+- **定稿**：用户要求定稿或确认当前稿为最终版本，且关键材料齐备时，从同一份净稿在本地生成可编辑的 **Word（`.docx`）**，不用等用户再说「导出 Word」。例如，净稿与相对路径附图就位后，在净稿目录运行 `pandoc "净稿.md" -o "案件名称.docx"`。打开成品，核对标题、正文、表格及实际附图可读，图号、图题与文内引用相符，且无工作批注或修订痕迹。不能生成或核验时，给出已有稿和具体缺口，不把 Markdown 或导出命令当作已交付的 Word。
+- 按用户指定的位置、文件名和仅要文本等明确要求交付。未指定且可落盘时，在当前工作区 `outputs/patent-disclosure/` 以 `案件名称_YYYYMMDDHHmmss` 加对应扩展名另存，不覆盖既有稿。回复给出实际文件路径；检索限制、待决选择或撰写建议如需说明，在回复中单列，不随净稿导出。

@@ -4,7 +4,7 @@ description: "用于架构、工作流、时序、数据流、状态、状态机
 license: MIT
 metadata:
   internal: true
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 
 # Phoenix Diagram
