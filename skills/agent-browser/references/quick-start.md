@@ -8,11 +8,11 @@ REQUIREMENT @preview_result:
     EXPECT: status_contains_entered_city
 ```
 
-下面的 POSIX shell 示例可离线运行。页面只有一个城市输入框和一个预览按钮，适合验收新安装。给临时会话取独立名称，后续命令都沿用它。
+下面的 POSIX shell 示例可离线运行。页面只有一个城市输入框和一个预览按钮，适合验收新安装。首次运行前先完成[验证 stealth 启动](setup.md#验证-stealth-启动)；访问真实站点时会话第一条命令要带[stealth 模式](stealth.md)第一档的全部参数，本演练离线，只带 `--input-mode human`。给临时会话取独立名称，后续命令都沿用它。
 
 ```sh
 ab_session="ab-demo-$$"
-agent-browser --session "$ab_session" open 'data:text/html,<label>City <input id="city"></label><button onclick="this.nextElementSibling.textContent=city.value">Preview</button><output></output>'
+agent-browser --session "$ab_session" --input-mode human open 'data:text/html,<label>City <input id="city"></label><button onclick="this.nextElementSibling.textContent=city.value">Preview</button><output></output>'
 agent-browser --session "$ab_session" snapshot -i
 ```
 
