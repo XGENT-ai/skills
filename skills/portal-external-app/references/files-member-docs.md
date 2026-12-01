@@ -34,3 +34,30 @@
 「看全部」一类的角色也收窄成「只看自己的」——否则租户管理员给自己授一个「看全部」角色就绕过了平台开关。
 应用空间在第一次写入时懒建，还没写过时列表里没有你的那一条，那时也还没有任何署名文件。
 开关在 files 侧最多 30 s 收敛。
+
+## 4. 私密署名新建（成员内容隐私开启时）
+
+成员的私密内容（草稿、素材、作品）不能在租户关闭「成员内容隐私」时落盘，也不能写进租户自管存储。
+这类内容走专用入口，不要用第 1 节的普通署名上传；调用方不得回退到普通入口——旧版 Files 对该入口
+回 `404 NOT_FOUND`，而不是忽略参数后成功。
+
+- `POST /svc/files/api/v1/files/private-content`，令牌是本 App 服务账号的**服务态 TDT**（`files.write`）。
+  用户态令牌、用户访问密钥和长期服务访问密钥一律被拒（`401`/`403`），Files 不读请求体。
+- 请求体就是字节。必填头：`Idempotency-Key`（1–128 个可见 ASCII 字符）；
+  `X-Files-Upload-Metadata: encodeURIComponent(JSON.stringify({ name, onBehalfOf }))`（最多 4096 个 ASCII
+  字符，只接受这两个字段，`onBehalfOf` 是门户用户 id）；`Content-Type` 按原样发。格式不对回
+  `VALIDATION_FAILED`（`details.field` 指明哪个头）。
+- 不传 `spaceId`、不能自选 folder：文件落在你自己的应用空间根目录，空间由服务票导出（首次调用会懒建空空间）。
+- 判定顺序固定，前面的不过就不读体：认证 → 冻结闸 → 元数据与幂等键 → 新鲜在职成员校验（非成员
+  `VALIDATION_FAILED`，门户不可达 `503`）→ 隐私开关 → 实际存储。隐私未开启回
+  `INVALID_TRANSITION`（`details.reason = "MEMBER_PRIVACY_REQUIRED"`）；租户实际解析到自管存储回
+  `INVALID_TRANSITION`（`details.reason = "MANAGED_STORAGE_REQUIRED"`）。两者都是 HTTP 200 的错误信封，
+  不带对象信息，也不创建文件。
+- 重放与墓碑回执（`IDEMPOTENCY_CONFLICT`、`FILE_GONE`）只在上列前置全部通过并读体之后判定；
+  前置失败时不会提前返回既有文件。同一键、同一请求（名称、署名、`Content-Type` 原值、字节）回同一
+  active 文件，不增加用量；任一不同回 `IDEMPOTENCY_CONFLICT`；本入口的键与 `POST /content` 的键互不回答。
+- 发布时在同一事务重读隐私开关：预读通过后、提交前被关闭的，同样回 `MEMBER_PRIVACY_REQUIRED`，
+  不创建文件、不发通知，已写字节进入回收。额度与普通入口一致（`STORAGE_QUOTA_EXCEEDED`）。
+- 成功后沿用存量保护：署名成员能看、能下；其他成员与（隐私开启时的）租户管理员看不到；你作为所属
+  App 可以删除。隐私开启时 `file.uploaded` webhook 不发（既有规则）。
+- 写入记录的 `contentType` 是去掉参数的媒体类型；Files 不把元数据头、解码后的姓名或成员 id 写入自己的日志。
