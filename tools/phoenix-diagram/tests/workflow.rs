@@ -1,7 +1,7 @@
 use phoenix_diagram::{diagnostic, input, layout::workflow};
 
 use input::{parse_input, CompileOptions, DiagramType, Quality};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 fn near(actual: f64, expected: &Value, context: &str) {
     let expected = expected.as_f64().unwrap();
@@ -1604,4 +1604,401 @@ fn a_wrapped_automatic_legend_can_grow_the_canvas_without_changing_contain_polic
     .unwrap();
     let checked = phoenix_diagram::check::check_html(&html, expanded.quality);
     assert_eq!(checked.status, "pass", "{:?}", checked.diagnostics);
+}
+
+// The native engine is the reference for this contract since the upstream
+// archify compiler was retired. `PHOENIX_ORACLE_REPORT=1` prints, per case,
+// which frozen fields the engine now computes differently; adding
+// `PHOENIX_ORACLE_UPDATE=1` rewrites exactly those fields in the fixture and
+// records the native provenance, so the change can be reviewed in the diff.
+#[test]
+#[ignore]
+fn regenerate_oracle_from_native_engine() {
+    let report = std::env::var_os("PHOENIX_ORACLE_REPORT").is_some();
+    let update = std::env::var_os("PHOENIX_ORACLE_UPDATE").is_some();
+    if !report && !update {
+        return;
+    }
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/workflow/oracle.json"
+    );
+    let mut oracle: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut changed = Vec::new();
+    for case in oracle["cases"].as_array_mut().unwrap() {
+        let name = case["name"].as_str().unwrap().to_string();
+        if case["contract"] == "phoenix-v1" && name == "optional-placement-advice" {
+            // check_case compares this one through crossing_resolved_with_halos.
+            continue;
+        }
+        let differences = native_case(case);
+        if !differences.is_empty() {
+            changed.push(name.clone());
+            println!("{name}: {}", differences.join("; "));
+        }
+    }
+    if update {
+        std::fs::write(path, serde_json::to_string_pretty(&oracle).unwrap() + "\n").unwrap();
+    }
+    println!(
+        "{} case(s) differ{}",
+        changed.len(),
+        if update {
+            " (fixture rewritten)"
+        } else {
+            " (report only)"
+        }
+    );
+}
+
+fn frozen_number(value: f64) -> Value {
+    let rounded = (value * 100.0).round() / 100.0;
+    if (rounded - rounded.round()).abs() <= 0.0001 {
+        json!(rounded.round() as i64)
+    } else {
+        json!(rounded)
+    }
+}
+
+// Recompute every field the oracle compares from the native engine and report
+// the fields that moved. The oracle test compares numbers with a 1e-4
+// tolerance, so values that stay within it are left frozen untouched.
+// Receipt fields the comparison never reads (`contract`, `requiredViewBox`,
+// `columns`) stay as frozen.
+fn native_case(case: &mut Value) -> Vec<String> {
+    let options = CompileOptions {
+        quality: Some(if case["quality"] == "showcase" {
+            Quality::Showcase
+        } else {
+            Quality::Standard
+        }),
+        ..Default::default()
+    };
+    let mut document = case["document"].clone();
+    if let Some(backend) = case["legends"]
+        .as_array()
+        .and_then(|entries| entries.iter().find(|entry| entry["kind"] == "backend"))
+    {
+        document["meta"]["legend"]["entries"]["backend"]["label"] = backend["label"].clone();
+    }
+    let bytes = serde_json::to_vec(&document).unwrap();
+    let parsed = parse_input(&bytes, DiagramType::Workflow, &options).unwrap();
+    let mut differences = Vec::new();
+    let compiled = workflow::compile(&parsed, &options);
+    let mut receipt = case["receipt"].take();
+    let mut rows = case["nodeText"].take();
+    let mut frozen_sigils = case["sigils"].take();
+    let mut frozen_legends = case["legends"].take();
+    // `field` names the frozen slot for the report; returns true when rewritten.
+    let settle =
+        |field: String, frozen: &mut Value, computed: Value, differences: &mut Vec<String>| {
+            if near_value(frozen, &computed) {
+                return;
+            }
+            differences.push(format!(
+                "{field}: {} -> {}",
+                compact(frozen),
+                compact(&computed)
+            ));
+            *frozen = freeze_numbers(&computed);
+        };
+    match compiled {
+        Ok(scene) => {
+            // Only a case that now passes loses its frozen failure record;
+            // passing cases keep their (empty) record because other tests read it.
+            let flipped_to_pass = case["ok"] != Value::Bool(true);
+            if flipped_to_pass {
+                differences.push("now passes".into());
+            }
+            case["ok"] = Value::Bool(true);
+            settle(
+                "viewBox".into(),
+                &mut receipt["viewBox"],
+                json!([scene.view_box.width, scene.view_box.height]),
+                &mut differences,
+            );
+            if case["readerFit"] != json!(scene.reader_fit) {
+                differences.push(format!("readerFit: {}", scene.reader_fit));
+            }
+            case["readerFit"] = json!(scene.reader_fit);
+            if receipt["nodes"].as_array().map(|a| a.len()) != Some(scene.nodes.len()) {
+                differences.push(format!(
+                    "nodes: {} -> {}",
+                    receipt["nodes"].as_array().map(|a| a.len()).unwrap_or(0),
+                    scene.nodes.len()
+                ));
+                receipt["nodes"] = Value::Array(Vec::new());
+            }
+            let frozen_nodes = receipt["nodes"].as_array_mut().unwrap();
+            for (index, node) in scene.nodes.iter().enumerate() {
+                let computed = json!({
+                    "id": node.authored.id,
+                    "lane": node.authored.facts["lane"],
+                    "col": node.authored.facts["col"],
+                    "x": node.bounds.x,
+                    "y": node.bounds.y,
+                    "width": node.bounds.width,
+                    "height": node.bounds.height,
+                });
+                if index >= frozen_nodes.len() {
+                    frozen_nodes.push(freeze_numbers(&computed));
+                    continue;
+                }
+                let id = node.authored.id.clone();
+                settle(
+                    format!("node {id}"),
+                    &mut frozen_nodes[index],
+                    computed,
+                    &mut differences,
+                );
+            }
+            let row_list = rows.as_array_mut().unwrap();
+            row_list.retain(|row| text_row(&scene, row).is_some());
+            for row in row_list.iter_mut() {
+                let text = text_row(&scene, row).unwrap();
+                let name = format!("nodeText {}", row["node"]);
+                settle(
+                    format!("{name}/x"),
+                    &mut row["x"],
+                    json!(text.position.x),
+                    &mut differences,
+                );
+                settle(
+                    format!("{name}/y"),
+                    &mut row["y"],
+                    json!(text.position.y),
+                    &mut differences,
+                );
+                settle(
+                    format!("{name}/fontSize"),
+                    &mut row["fontSize"],
+                    json!(text.font_size),
+                    &mut differences,
+                );
+            }
+            let sigils: Vec<Value> = scene
+                .nodes
+                .iter()
+                .filter_map(|node| {
+                    node.sigil.as_ref().map(|sigil| {
+                        json!({
+                            "node": node.authored.id,
+                            "kind": sigil.kind,
+                            "x": sigil.position.x,
+                            "y": sigil.position.y,
+                            "size": sigil.size,
+                        })
+                    })
+                })
+                .collect();
+            settle(
+                "sigils".into(),
+                &mut frozen_sigils,
+                Value::Array(sigils),
+                &mut differences,
+            );
+            let legends: Vec<Value> = scene
+                .legends
+                .iter()
+                .filter(|legend| legend.authored.kind != "legend-title")
+                .map(|legend| {
+                    json!({
+                        "kind": legend.authored.kind,
+                        "label": legend.text[0].content,
+                        "x": legend.bounds.x,
+                        "y": legend.bounds.y + 10.0,
+                        "width": legend.bounds.width,
+                    })
+                })
+                .collect();
+            settle(
+                "legends".into(),
+                &mut frozen_legends,
+                Value::Array(legends),
+                &mut differences,
+            );
+            let frozen_edges = receipt["edges"].as_array_mut().unwrap();
+            if frozen_edges.len() != scene.relations.len() {
+                differences.push(format!(
+                    "edges: {} -> {}",
+                    frozen_edges.len(),
+                    scene.relations.len()
+                ));
+                frozen_edges.clear();
+            }
+            let mut labels = Vec::new();
+            for (index, relation) in scene.relations.iter().enumerate() {
+                let id = relation
+                    .authored
+                    .facts
+                    .get("id")
+                    .cloned()
+                    .unwrap_or(Value::Null);
+                let points: Vec<Value> = relation
+                    .points
+                    .iter()
+                    .map(|point| json!([point.x, point.y]))
+                    .collect();
+                if index >= frozen_edges.len() {
+                    frozen_edges.push(freeze_numbers(&json!({"id": id, "from": relation.from, "to": relation.to, "points": points})));
+                } else {
+                    settle(
+                        format!("edge {}", relation.authored.id),
+                        &mut frozen_edges[index],
+                        json!({"id": id, "from": relation.from, "to": relation.to, "points": points}),
+                        &mut differences,
+                    );
+                }
+                if !relation.label.is_empty() {
+                    let plate = relation.label_plate.unwrap();
+                    labels.push(json!({"edge": id, "label": relation.label, "x": plate.x + plate.width / 2.0, "y": plate.y + 10.0, "width": plate.width, "height": 14}));
+                }
+            }
+            for (index, label) in labels.iter_mut().enumerate() {
+                if let Some(frozen) = receipt["labels"].get_mut(index) {
+                    if near_value(frozen, label) {
+                        *label = frozen.clone();
+                    }
+                }
+            }
+            settle(
+                "labels".into(),
+                &mut receipt["labels"],
+                Value::Array(labels),
+                &mut differences,
+            );
+            receipt["diagnostics"] = Value::Array(Vec::new());
+            if flipped_to_pass {
+                if let Some(object) = case.as_object_mut() {
+                    object.remove("diagnostics");
+                }
+            }
+        }
+        Err(diagnostics) => {
+            if case["ok"] != Value::Bool(false) {
+                differences.push(format!("now fails: {diagnostics:?}"));
+            }
+            case["ok"] = Value::Bool(false);
+            let codes: Vec<Value> = diagnostics.iter().map(|d| json!(d.code.as_str())).collect();
+            let frozen_codes: Vec<Value> = case["diagnostics"]
+                .as_array()
+                .map(|a| a.iter().map(|d| d["code"].clone()).collect())
+                .unwrap_or_default();
+            // Frozen diagnostics keep the reference wording as long as the
+            // causal codes still match; only a real change rewrites them.
+            if frozen_codes != codes {
+                differences.push(format!("diagnostics: {frozen_codes:?} -> {codes:?}"));
+                case["diagnostics"] = Value::Array(
+                    diagnostics
+                        .iter()
+                        .map(|d| serde_json::to_value(d).unwrap())
+                        .collect(),
+                );
+            }
+        }
+    }
+    case["receipt"] = receipt;
+    case["nodeText"] = rows;
+    case["sigils"] = frozen_sigils;
+    case["legends"] = frozen_legends;
+    if !differences.is_empty() {
+        case["source"] = json!(format!(
+            "tools/phoenix-diagram/src/layout/workflow (native engine {})",
+            env!("CARGO_PKG_VERSION")
+        ));
+    }
+    differences
+}
+
+fn near_value(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(left), Value::Number(right)) => left
+            .as_f64()
+            .zip(right.as_f64())
+            .is_some_and(|(x, y)| (x - y).abs() <= 0.0001),
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len() && left.iter().zip(right).all(|(x, y)| near_value(x, y))
+        }
+        (Value::Object(left), Value::Object(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .all(|(key, x)| right.get(key).is_some_and(|y| near_value(x, y)))
+        }
+        _ => a == b,
+    }
+}
+
+fn freeze_numbers(value: &Value) -> Value {
+    match value {
+        Value::Number(number) => frozen_number(number.as_f64().unwrap()),
+        Value::Array(items) => Value::Array(items.iter().map(freeze_numbers).collect()),
+        Value::Object(entries) => Value::Object(
+            entries
+                .iter()
+                .map(|(key, item)| (key.clone(), freeze_numbers(item)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+// One line per value: numbers keep one decimal at most, so a long route or
+// label list stays readable in the test log.
+fn compact(value: &Value) -> String {
+    fn walk(value: &Value, out: &mut String) {
+        match value {
+            Value::Number(number) => {
+                let n = number.as_f64().unwrap();
+                out.push_str(&format!("{}", (n * 10.0).round() / 10.0));
+            }
+            Value::Array(items) => {
+                out.push('[');
+                for (index, item) in items.iter().enumerate() {
+                    if index > 0 {
+                        out.push_str(", ");
+                    }
+                    if index == 8 {
+                        out.push('…');
+                        break;
+                    }
+                    walk(item, out);
+                }
+                out.push(']');
+            }
+            Value::Object(entries) => {
+                out.push('{');
+                for (index, (key, item)) in entries.iter().enumerate() {
+                    if index > 0 {
+                        out.push_str(", ");
+                    }
+                    out.push_str(key);
+                    out.push_str(": ");
+                    walk(item, out);
+                }
+                out.push('}');
+            }
+            Value::String(text) => out.push_str(text),
+            other => out.push_str(&other.to_string()),
+        }
+    }
+    let mut out = String::new();
+    walk(value, &mut out);
+    out
+}
+
+fn text_row<'a>(
+    scene: &'a phoenix_diagram::scene::CompiledDiagram,
+    row: &Value,
+) -> Option<&'a phoenix_diagram::scene::Text> {
+    scene
+        .nodes
+        .iter()
+        .find(|node| node.authored.id == row["node"].as_str().unwrap())?
+        .text
+        .iter()
+        .find(|text| {
+            text.source_path
+                .ends_with(&format!("/{}", row["field"].as_str().unwrap()))
+        })
 }

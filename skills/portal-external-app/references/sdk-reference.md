@@ -31,7 +31,8 @@ Portal 宿主 (MicroAppHost)                你的 iframe (portal-sdk)
 interface InitPayload {
   appKey: string;
   apiBase: string;      // Open API 绝对地址，拼 /api/v1/* 用
-  host: string;         // Portal web 源，拼可分享深链用
+  host: string;         // Portal web 源（页面所在来源，可能是 CDN 入口），拼可分享深链用
+  serviceOrigin?: string; // /svc/<key> 与门户 API 对外可达的来源，拼给用户复制的 MCP、API 地址；缺省用 host
   theme: "light" | "dark";
   locale: string;       // "zh-CN" | "en" | "zh-TW"
   localeOrder?: string[]; // 租户语言次序（回退链用）；旧宿主缺省
@@ -49,7 +50,7 @@ interface InitPayload {
 ### 2.1 平台管理员的前后端边界
 
 - `InitPayload` 不含 `isPlatformAdmin`；`acl.bypass` 代表**当前租户 admin**，`sdk.userinfo().role` 也只是 TDT 当前租户的角色，都不是全局平台管理员判据。
-- 当 micro App 以 `/apps/<key>/` **同源部署**时，前端可调 session-only `GET /auth/me` 取 `data.isPlatformAdmin` 做菜单/文案展示；该端点是 Portal shell 会话面，不是 TDT Open API/SDK 稳定契约，独立后端无 Cookie 也不应调它。非同源/dev 环境不要假设它可用。
+- 当 micro App 以 `/apps/<key>/` **同源部署**时，前端可调 session-only `GET /auth/me` 取 `data.isPlatformAdmin` 做菜单/文案展示；该端点是 Portal shell 会话面，不是 TDT Open API/SDK 稳定契约，独立后端无 Cookie 也不应调它。非同源/dev 环境（含从 CDN 入口打开、页面与 API 不同源时）不要假设它可用。
 - 前端值**绝不参与授权**：不发 `X-Is-Platform-Admin`，不把 body 里的布尔传给后端当判据，不转发 Cookie 让后端代调 `/auth/me`。如资源服务器有平台级跨租户路由，它必须以 SA Basic 自省 TDT，并校验自省返回的 `claims.isPlatformAdmin === true`（服务态恒为 `false`）。
 
 ## 3. SDK API 速查

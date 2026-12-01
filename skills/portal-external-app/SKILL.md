@@ -1,6 +1,6 @@
 ---
 name: portal-external-app
-description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、iframe 微应用、平台与租户配置、manifest、跨 App 交换和日志接入。支持独立仓库 App 与门户仓内后端；发布操作用 xgent-app-release，一盒环境维护用 portal-dev-setup。'
+description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、iframe 微应用、平台与租户配置、manifest 和跨 App 交换。支持独立仓库 App 与门户仓内后端；日志与监控接入用 use-logging-service，发布操作用 xgent-app-release，一盒环境维护用 portal-dev-setup。'
 ---
 
 # portal-external-app · Portal App 开发与接入
@@ -39,7 +39,7 @@ description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、i
 | iframe 前端、导航/主题/路由、SDK 握手和真实浏览器验收 | [微应用开发](references/micro-app.md)，API 细节按其中链接读取 |
 | 跨 App 调用、Token Exchange、consent / scope 排错 | [跨应用交换](references/app-exchange.md) |
 | 门户 monorepo 内的独立后端开发、数据库与部署接线 | [仓内后端](references/backend-app.md) |
-| 日志与遥测写入、采集器、流名和查询排错 | [日志接入](references/logging.md)；采集配置与端点契约按其中链接读取 |
+| 对接「日志与监控」：采集、写入、查询、排错与租户隔离验收 | [use-logging-service](../use-logging-service/SKILL.md)；仅在接入该服务时需要安装 |
 | 外部镜像交付、迁移、requiredEnv / requiredServices、品牌图 | [交付与环境供给](references/external-delivery.md) |
 | 判断已有平台能力：文件、通知、审计、用量、Widget、配额 | [平台能力](references/platform-capabilities.md) |
 | 经文件服务上传、列出、下载、版本与存储文件（选接入路径、清单前置、presign/finalize、`sdk.files.*`、空间角色、应用存储、`/latest`、错误码与限流） | [references/files-api.md](references/files-api.md) |
@@ -66,5 +66,5 @@ description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、i
 - `@xgent/*` 从平台私有 npm 安装，不 vendor、不以 file/link/tar 顶替；安装步骤读 `xgent-app-release` 的 `references/private-npm.md`。缺凭证时获取开发者配置，不能改写 SDK 来绕过安装。
 - `/health` 按 [健康契约](references/health-contract.md) 验证平铺/信封与依赖故障。业务接口使用门户响应信封，数据不存在不返回路由 404。
 - 独立 App 本地联调复用 `portal-dev-setup` 的共享 onebox；仓内开发遵守 `bun run dev:all`。不要混连两套环境。
-- 验收跟随本次改动：后端验证真实授权、租户隔离与业务结果；UI 从门户宿主进入真实浏览器验证主路径和关键边界；配置保存后读回并核对实际执行，不能只证明表单能显示；日志核对写入响应和查询落点。
+- 验收跟随本次改动：后端验证真实授权、租户隔离与业务结果；UI 从门户宿主进入真实浏览器验证主路径和关键边界；配置保存后读回并核对实际执行，不能只证明表单能显示。
 - 发布操作使用 `xgent-app-release`，按本次 proposal 的审批、部署及网关证据判断交付；源码具备能力不等于目标门户已发布或启用。说明未验证项，不把未运行的检查写成通过。

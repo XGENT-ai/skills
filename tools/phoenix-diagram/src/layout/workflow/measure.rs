@@ -1482,7 +1482,7 @@ pub(super) fn validate_readable_text(
         }
         let needed = units(content) * minimum * 0.6;
         if minimum > 8.0 || needed > node.bounds.width - 8.0 {
-            diagnostics.push(failure("workflow/sublabel-readability",&format!("{}/sublabel",node.authored.source_path),"Workflow sublabel does not fit the final desktop readability floor",json!({"requiredFontPx":minimum,"maximumSlotFontPx":8,"canvasWidthPx":scene.view_box.width,"maximumCanvasWidthPx":1240,"requiredTextWidthPx":needed,"availableTextWidthPx":node.bounds.width-8.0})));
+            diagnostics.push(failure("workflow/sublabel-readability",&format!("{}/sublabel",node.authored.source_path),"Workflow sublabel does not fit the final desktop readability floor",json!({"requiredFontPx":minimum,"maximumSlotFontPx":8,"canvasWidthPx":scene.view_box.width,"maximumCanvasWidthPx":super::routing::MAX_CANVAS_WIDTH,"requiredTextWidthPx":needed,"availableTextWidthPx":node.bounds.width-8.0})));
         }
         if let Some(row) = node
             .text

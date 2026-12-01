@@ -18,7 +18,7 @@ export const TARGETS = Object.freeze({
   'linux-arm64': 'aarch64-unknown-linux-gnu',
 });
 const TOOL = 'phoenix-diagram';
-const TOOL_VERSION = '0.2.1';
+const TOOL_VERSION = '0.2.2';
 const VIEWER_REVISION = 'phoenix-v2';
 const HASH = /^[a-f0-9]{64}$/;
 const COMMIT = /^[a-f0-9]{40}$/;

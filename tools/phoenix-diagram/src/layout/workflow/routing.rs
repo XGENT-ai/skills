@@ -15,6 +15,11 @@ use std::collections::{BTreeMap, BTreeSet};
 mod repairs;
 
 const SIDES: [&str; 4] = ["right", "bottom", "left", "top"];
+// The desktop readability floor (measure.rs) needs a sublabel font of
+// 6 / (930 / canvas width), and the slot tops out at 8px, so a canvas wider
+// than 1240px can never pass. Routes beyond it are a dead end for the reader
+// even when they avoid every crossing, so `cost` ranks them last.
+pub(super) const MAX_CANVAS_WIDTH: f64 = 1240.0;
 #[derive(Clone)]
 struct Candidate {
     points: Vec<Point>,
@@ -1065,6 +1070,15 @@ impl Router<'_> {
             + (max_x - self.measured.minimum_width).max(0.0)
             + (-min_y).max(0.0)
             + (max_y - self.measured.auto_height).max(0.0);
+        // measure.rs widens the view box to the rightmost point plus 16px, so
+        // a route ending at the budget already overflows it. The flag rides
+        // last in the vector because routing_repair.rs reads the earlier
+        // slots positionally; compare_cost still decides on it first.
+        let over_budget = if max_x + 16.0 > MAX_CANVAS_WIDTH {
+            1.0
+        } else {
+            0.0
+        };
         let displacement = distance(points[0], anchor(&from.bounds, natural.0))
             + distance(*points.last().unwrap(), anchor(&to.bounds, natural.1));
         let legacy = (center(from).x
@@ -1101,6 +1115,7 @@ impl Router<'_> {
                 excessive,
             ],
             common.to_vec(),
+            vec![over_budget],
         ]
         .concat()
     }
@@ -1186,6 +1201,14 @@ impl Router<'_> {
 }
 
 fn compare_cost(a: &[f64], b: &[f64]) -> Ordering {
+    // The canvas-budget flag is the last slot and outranks every other term.
+    let budget = match (a.last(), b.last()) {
+        (Some(left), Some(right)) => left.total_cmp(right),
+        _ => Ordering::Equal,
+    };
+    if budget != Ordering::Equal {
+        return budget;
+    }
     for (x, y) in a.iter().zip(b) {
         let order = x.total_cmp(y);
         if order != Ordering::Equal {
@@ -2253,4 +2276,139 @@ fn port_spread(
         }
     }
     result
+}
+
+#[cfg(test)]
+mod budget_tests {
+    use super::*;
+    use crate::input::parse_input;
+
+    fn node(id: &str, col: u64, x: f64) -> Node {
+        Node {
+            brand: None,
+            authored: Authored {
+                id: id.into(),
+                source_path: format!("/nodes/{col}"),
+                kind: "backend".into(),
+                facts: json!({"id": id, "lane": "work", "col": col, "type": "backend", "label": id}),
+                geometry_provenance: Vec::new(),
+            },
+            bounds: Rect {
+                x,
+                y: 64.0,
+                width: 124.0,
+                height: 52.0,
+            },
+            sigil: None,
+            label: id.into(),
+            text: Vec::new(),
+            detail_rows: Vec::new(),
+        }
+    }
+
+    fn vertical_crossing() -> Relation {
+        Relation {
+            authored: Authored {
+                id: "cross".into(),
+                source_path: "/edges/0".into(),
+                kind: "edge".into(),
+                facts: json!({"id": "cross", "from": "above", "to": "below"}),
+                geometry_provenance: Vec::new(),
+            },
+            crossover_halo: false,
+            independent_ports: false,
+            junction: None,
+            label_owner: None,
+            from: "above".into(),
+            to: "below".into(),
+            variant: "default".into(),
+            label: String::new(),
+            note: None,
+            note_bounds: None,
+            note_backdrop: None,
+            points: vec![Point { x: 250.0, y: 50.0 }, Point { x: 250.0, y: 130.0 }],
+            label_plate: None,
+            text: Vec::new(),
+            marker_start: None,
+            marker_end: None,
+        }
+    }
+
+    #[test]
+    fn a_route_past_the_desktop_budget_ranks_behind_a_crossing_route() {
+        let document = json!({
+            "schema_version": 2,
+            "diagram_type": "workflow",
+            "meta": {"title": "budget", "output": "budget.html"},
+            "lanes": [{"id": "work", "label": "Work"}],
+            "nodes": [
+                {"id": "a", "lane": "work", "col": 0, "type": "backend", "label": "a"},
+                {"id": "b", "lane": "work", "col": 1, "type": "backend", "label": "b"}
+            ],
+            "edges": [{"id": "ab", "from": "a", "to": "b"}],
+            "mainPath": ["a", "b"]
+        });
+        let input = parse_input(
+            &serde_json::to_vec(&document).unwrap(),
+            DiagramType::Workflow,
+            &CompileOptions::default(),
+        )
+        .unwrap();
+        let measured = Measurement {
+            readable: true,
+            columns: vec![110.0, 390.0],
+            lane_width: 428.0,
+            lane_tops: vec![64.0],
+            lane_heights: vec![52.0],
+            lane_gap: 0.0,
+            lane_ids: vec!["work".into()],
+            view_box: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 428.0,
+                height: 180.0,
+            },
+            auto_height: 180.0,
+            minimum_width: 428.0,
+            nodes: vec![node("a", 0, 48.0), node("b", 1, 328.0)],
+            containers: Vec::new(),
+            text: Vec::new(),
+            legends: Vec::new(),
+            label_obstacles: Vec::new(),
+            channel_labels: BTreeSet::new(),
+            layout_diagnostics: Vec::new(),
+        };
+        let feedback = Feedback::default();
+        let router = Router {
+            input: &input,
+            measured: &measured,
+            edges: &[],
+            placed: vec![vertical_crossing()],
+            feedback: &feedback,
+        };
+        let edge = json!({"id": "ab", "from": "a", "to": "b", "role": "main"});
+        let natural = ("right", "left");
+        // Straight across the lane: crosses the placed vertical segment once.
+        let inside = [Point { x: 172.0, y: 90.0 }, Point { x: 328.0, y: 90.0 }];
+        // Around the right margin: no crossing, but 872px of canvas growth.
+        let outside = [
+            Point { x: 110.0, y: 64.0 },
+            Point { x: 110.0, y: 30.0 },
+            Point { x: 1300.0, y: 30.0 },
+            Point { x: 1300.0, y: 90.0 },
+            Point { x: 452.0, y: 90.0 },
+        ];
+        let inside = router.cost(&edge, &inside, 0.0, natural);
+        let outside = router.cost(&edge, &outside, 0.0, natural);
+        assert_eq!(compare_cost(&inside, &outside), Ordering::Less);
+        // The budget flag rides last and decides; without it the crossing-free
+        // detour would win on the leading crossing term.
+        let budget = inside.len() - 1;
+        assert_eq!((inside[budget], outside[budget]), (0.0, 1.0));
+        assert_eq!((inside[0], outside[0]), (1.0, 0.0));
+        assert_eq!(
+            compare_cost(&inside[..budget], &outside[..budget]),
+            Ordering::Greater
+        );
+    }
 }

@@ -18,7 +18,7 @@ const net = require('node:net');
 const { spawn, spawnSync } = require('node:child_process');
 
 const TOOL = 'phoenix-diagram';
-const TOOL_VERSION = '0.2.1';
+const TOOL_VERSION = '0.2.2';
 const TARGETS = ['darwin-arm64', 'linux-x64', 'linux-arm64'];
 const INTEL_MAC = process.platform === 'darwin' && process.arch === 'x64';
 const PROBE = `phoenix-diagram-engine ${TOOL_VERSION} receipt=1 viewer=phoenix-v2\n`;

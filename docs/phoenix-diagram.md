@@ -1,6 +1,6 @@
 # Phoenix Diagram
 
-Phoenix Diagram 0.2.1 提供 architecture、workflow、sequence、dataflow、lifecycle、erd、class、tree、timeline、waterfall、statechart、chart、annotation 十三类的原生生成、独立 HTML 阅读与导出、可内联静态 SVG，可对固定提交核对仓库来源，阅读器界面支持 en、zh-CN、zh-TW、es、ko。输入按各类型 schema 校验，`meta` 中未列出的字段直接拒绝。statechart 从有限模型穷举状态、判定规则并画出最短出错路径。chart 承载数值图表的柱状图、折线图、饼图与限额对比图四种形态，每张图附带可展开的数据表。annotation 对一句或几句原文逐词点评；workflow、lifecycle、tree、erd 可在一份输入里标记新增、删除、变更。仓库以 phoenix-diagram 为唯一活跃图解入口。仪表盘、多图联动及其他 infographic 不在范围内。
+Phoenix Diagram 0.2.2 提供 architecture、workflow、sequence、dataflow、lifecycle、erd、class、tree、timeline、waterfall、statechart、chart、annotation 十三类的原生生成、独立 HTML 阅读与导出、可内联静态 SVG，可对固定提交核对仓库来源，阅读器界面支持 en、zh-CN、zh-TW、es、ko。输入按各类型 schema 校验，`meta` 中未列出的字段直接拒绝。statechart 从有限模型穷举状态、判定规则并画出最短出错路径。chart 承载数值图表的柱状图、折线图、饼图与限额对比图四种形态，每张图附带可展开的数据表。annotation 对一句或几句原文逐词点评；workflow、lifecycle、tree、erd 可在一份输入里标记新增、删除、变更。仓库以 phoenix-diagram 为唯一活跃图解入口。仪表盘、多图联动及其他 infographic 不在范围内。
 
 UI 与 Diagram 共用 [Phoenix CI](../.github/workflows/phoenix.yml)：同一次运行完成两个工具的检查，发布仍使用同一个 `@xgent-ai/skills` npm 包。
 

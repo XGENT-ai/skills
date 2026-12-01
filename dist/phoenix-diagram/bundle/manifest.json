@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "tool": "phoenix-diagram",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "files": [
     {
       "path": "SKILL.md",
       "size": 20060,
-      "sha256": "1411bf87e7d3f688cd9e39c8502e26fbc42539edd95abcb96a681454d71b05e6",
+      "sha256": "2723f222f8812d1dfa20cce35b9683745389dd45574ac6a4c012d4804ebc8ddd",
       "mode": 420
     },
     {
@@ -258,7 +258,7 @@
     {
       "path": "scripts/phoenix-bootstrap.cjs",
       "size": 15606,
-      "sha256": "ad226ce8fd18d5dcbf8cd09086e24c6814a686a62381be2612f065a3082fab4a",
+      "sha256": "88e1fe764966a9d7f7516dd35d9854b0ba5d03bcd016d5ab91dfb614fd28419f",
       "mode": 420
     },
     {
