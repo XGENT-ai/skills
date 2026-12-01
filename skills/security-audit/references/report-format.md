@@ -61,12 +61,9 @@ Confidence: HIGH / MEDIUM / LOW
   const query = `SELECT * FROM users WHERE id = ${req.params.id}`;
   db.execute(query);
 
-⚠️  Risk:
-  An attacker can manipulate the `id` parameter to execute arbitrary
-  SQL commands, potentially dumping the entire database, bypassing
-  authentication, or deleting data.
-
-  Example attack: GET /users/1 OR 1=1--
+⚠️  Impact:
+  The `id` route parameter is concatenated into SQL unescaped, so a
+  crafted value can change the query and read or modify other rows.
 
 ✅ Recommended Fix:
   Use parameterized queries:

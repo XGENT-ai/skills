@@ -1,23 +1,24 @@
 ---
 name: security-audit
-description: 'Use for code security audits or checks before commits/deployments. Trace data flows to find injection, auth, secrets, dependency, cryptography and business logic vulnerabilities.'
-when_to_use: 'Requests like "is this change safe to ship", "audit this endpoint for injection", or "check secrets and authz before deploy".'
+description: 'Use for security audits and security checks of changes before commit or deploy; not when reviewing code, PRs or plans for other goals. Finds and fixes injection, authz, secret, dependency and crypto weaknesses.'
+when_to_use: 'Requests like "security-check this before I commit", "is this safe to deploy security-wise", "audit this endpoint for injection", or "check secrets and authz before deploy".'
 ---
 
 # Security Review
 
-An AI-powered security scanner that reasons about your codebase the way a human security
-researcher would — tracing data flows, understanding component interactions, and catching
-vulnerabilities that pattern-matching tools miss.
+A defensive review of the user's own code: trace how untrusted input flows through it, find
+weaknesses that pattern-matching tools miss, and propose fixes. The goal is a hardened codebase,
+so findings describe impact and remediation — never attack payloads, proof-of-concept exploits
+or step-by-step exploitation.
 
 ## When to Use This Skill
 
-Use this skill when the request involves:
+Use this skill when the request is about security, such as:
 
 - Scanning a codebase or file for security vulnerabilities
 - Running a security review or vulnerability check
-- Checking changed code before a commit or deployment — especially auth, API, database,
-  dependency, or config changes
+- A security check of changed code before a commit or deployment — especially auth, API,
+  database, dependency, or config changes
 - Checking for SQL injection, XSS, command injection, or other injection flaws
 - Finding exposed API keys, hardcoded secrets, or credentials in code
 - Auditing dependencies for known CVEs
@@ -30,7 +31,7 @@ Use this skill when the request involves:
 ## How This Skill Works
 
 Unlike traditional static analysis tools that match patterns, this skill:
-1. **Reads code like a security researcher** — understanding context, intent, and data flow
+1. **Reads code for context** — understanding intent, trust boundaries, and data flow
 2. **Traces across files** — following how user input moves through your application
 3. **Self-verifies findings** — re-examines each result to filter false positives
 4. **Assigns severity ratings** — CRITICAL / HIGH / MEDIUM / LOW / INFO
@@ -46,7 +47,7 @@ Determine what to scan:
 - If a path was provided (`/security-review src/auth/`), scan only that scope
 - If the request is about changes (a diff, staged files, a pre-commit or pre-deploy check),
   scope to the changed files (`git diff`, `git diff --staged`). Still read the surrounding code
-  they call into or are called from — a change is often only exploitable in context. Run
+  they call into or are called from — a change is often only unsafe in context. Run
   Step 2 only if a dependency manifest or lock file changed
 - If no path given, scan the **entire project** starting from the root
 - Identify the language(s) and framework(s) in use (check package.json, requirements.txt,
@@ -94,7 +95,7 @@ Read `references/vuln-categories.md` for full details on each category.
 - Session cookies missing `Secure` / `HttpOnly` / `SameSite`
 - Passwords stored in plaintext or with a fast hash; weak password policy; no MFA on
   privileged accounts
-- Privilege escalation paths
+- Missing privilege checks that let a user act beyond their role
 - Mass assignment / parameter pollution
 
 **Data Handling**
@@ -115,7 +116,7 @@ Read `references/vuln-categories.md` for full details on each category.
 - Permissive CORS, debug mode in production, missing security headers
   (framework specifics in `references/language-patterns.md`)
 - Security events (failed logins, access-control denials, privilege changes) not logged,
-  leaving attacks undetectable
+  leaving incidents undetectable
 
 **Business Logic**
 - Race conditions (TOCTOU)
@@ -133,7 +134,7 @@ After the per-file scan, perform a **holistic review**:
 ### Step 6 — Self-Verification Pass
 For EACH finding:
 1. Re-read the relevant code with fresh eyes
-2. Ask: "Is this actually exploitable, or is there sanitization I missed?"
+2. Ask: "Can untrusted input actually reach this code unguarded, or is there validation I missed?"
 3. Check if a framework or middleware already handles this upstream
 4. Downgrade or discard findings that aren't genuine vulnerabilities
 5. Assign final severity: CRITICAL / HIGH / MEDIUM / LOW / INFO
@@ -157,9 +158,9 @@ Explicitly state: **"Review each patch before applying. Nothing has been changed
 
 | Severity | Meaning | Example |
 |----------|---------|---------|
-| 🔴 CRITICAL | Immediate exploitation risk, data breach likely | SQLi, RCE, auth bypass |
-| 🟠 HIGH | Serious vulnerability, exploit path exists | XSS, IDOR, hardcoded secrets |
-| 🟡 MEDIUM | Exploitable with conditions or chaining | CSRF, open redirect, weak crypto |
+| 🔴 CRITICAL | Untrusted input reaches a dangerous sink unguarded; data loss or takeover likely | SQLi, command injection, missing auth |
+| 🟠 HIGH | Serious weakness with a reachable path | XSS, IDOR, hardcoded secrets |
+| 🟡 MEDIUM | Harmful only under specific conditions or combined with another issue | CSRF, open redirect, weak crypto |
 | 🔵 LOW | Best practice violation, low direct risk | Verbose errors, missing headers |
 | ⚪ INFO | Observation worth noting, not a vulnerability | Outdated dependency (no CVE) |
 
@@ -170,14 +171,15 @@ Explicitly state: **"Review each patch before applying. Nothing has been changed
 - **Always** include a confidence rating per finding (High / Medium / Low)
 - **Group findings** by category, not by file
 - **Be specific** — include file path, line number, and the exact vulnerable code snippet
-- **Explain the risk** in plain English — what could an attacker do with this?
+- **Explain the impact** in plain English — what data or action is at risk if this stays unfixed.
+  Describe the input path in words; don't write attack payloads or exploit steps — the fix is the deliverable
 - If the codebase is clean, say so clearly: "No vulnerabilities found" with what was scanned
 
 ## Reference Files
 
 For detailed detection guidance, load the following reference files as needed:
 
-- `references/vuln-categories.md` — Deep reference for every vulnerability category with detection signals, safe patterns, and escalation checkers
+- `references/vuln-categories.md` — Deep reference for every vulnerability category with detection signals, safe patterns, and follow-up checks
   - Search patterns: `SQL injection`, `XSS`, `command injection`, `SSRF`, `BOLA`, `IDOR`, `JWT`, `CSRF`, `secrets`, `cryptography`, `race condition`, `path traversal`
 - `references/secret-patterns.md` — Regex patterns, entropy-based detection, and CI/CD secret risks
   - Search patterns: `API key`, `token`, `private key`, `connection string`, `entropy`, `.env`, `GitHub Actions`, `Docker`, `Terraform`

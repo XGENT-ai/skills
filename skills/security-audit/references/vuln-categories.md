@@ -31,7 +31,7 @@ db.query('SELECT * FROM users WHERE id = ?', [userId])
 User.findOne({ where: { id: userId } })  // ORM safe
 ```
 
-**Escalation checkers:**
+**Follow-up checks:**
 - Is the query result ever used in another query? (second-order)
 - Is the table/column name user-controlled? (cannot be parameterized — must allowlist)
 
@@ -278,7 +278,7 @@ Flag endpoints that:
 ```python
 # VULNERABLE
 filename = request.args.get('file')
-with open(f'/var/uploads/{filename}') as f:  # ../../../../etc/passwd
+with open(f'/var/uploads/{filename}') as f:  # '..' segments escape the directory
 
 # SAFE
 filename = os.path.basename(request.args.get('file'))
