@@ -1,6 +1,6 @@
 ---
 name: agent-browser
-description: Use the agent-browser CLI to drive a browser as a real user (stealth by default: headless Chromium, engine UA, no automation flags; headed Google Chrome fallback), plus setup, CDP, snapshots, files, performance, React diagnostics. Not for bots.
+description: "Use the agent-browser CLI to drive a browser as a real user (stealth by default: headless Chromium, engine UA, no automation flags; headed Google Chrome fallback), plus setup, CDP, snapshots, files, performance, React diagnostics. Not for bots."
 ---
 
 # Agent Browser
