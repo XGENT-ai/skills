@@ -20,6 +20,7 @@
 
 - 固定执行入口和 payload dispatch 路径、输入/结果 schema、操作及版本、错误/重试语义。服务名、Worker 配置与动作 target 必须一致；不从任务拼接任意命令。
 - 不可变镜像/可执行文件、目标架构、匹配 agent、必要 helper/运行描述符及安装方式。注册目录、推镜像和安装 agent 都不替代 Worker 与依赖部署。
+- 执行器文件按 **handler bundle** 交付：一份版本化归档（带 `.xgent-bundle.json` 记录 version 与小写十六进制 sha256），安装到对应的服务 bundle 目录。agent 每次心跳上报它读到的 `bundle {version, sha256}`，readiness 用 `bundleCurrent` 报告节点是否跑着服务当前 bundle；手工把脚本拷进去的节点会显示 `bundleCurrent:false`，升级与回滚校验也拿不到依据。
 - 有限节点数、每节点并发、非终态任务量、执行器与任务时限，以及内存/临时空间/结果大小边界。按本服务实测设定，执行器超时给回报留余量，不复制其他服务的容量值。
 - Node Token 与业务执行身份分别供给；源读取、产物写入和撤权由业务授权链控制。配置只给受保护文件位置，密钥、票据、签名 URL 不放进目录、任务或共享回执。
 

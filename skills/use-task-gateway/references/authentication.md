@@ -57,7 +57,7 @@ Content-Type: application/json
 
 响应先检查 HTTP 与信封，当前门户服务签票常为 `data.access_token`，兼容 `data.token` 时依实际签发契约处理；检查有效期与实际权限。不要使用 Gateway 自身用于 introspection 的 SA 密钥作为调用方凭据。
 
-**用户票和服务票的 audience 不同：** 当前 `gateway/src/portal/gate.rs::identity_from_claims` 仅要求用户票 `(listingKey ?? aud)=task-gateway`。服务态票的 `aud/listingKey` 可以是来源 SA clientId，例如 `reports-server`，来源 App 由 `azp` 归因；不要因其 audience 不是 `task-gateway` 就拒绝合法后台调用。两类都须是有效票、具有非空真实 `tenant_id` 和相应 scopes；服务票无 `user_id`，不因此拥有 admin role。
+**用户票和服务票的 audience 不同：** 网关校验用户票时只要求 `(listingKey ?? aud)=task-gateway`。服务态票的 `aud/listingKey` 可以是来源 SA clientId，例如 `reports-server`，来源 App 由 `azp` 归因；不要因其 audience 不是 `task-gateway` 就拒绝合法后台调用。两类都须是有效票、具有非空真实 `tenant_id` 和相应 scopes；服务票无 `user_id`，不因此拥有 admin role。
 
 长任务持久化业务状态，令牌按有效期刷新/重取，不持久化首次用户 token 当长期凭据。以服务身份继续用户发起的任务，需要本 App 已明确的后台执行授权；无该授权时要求用户重新授权并保留可恢复状态。
 

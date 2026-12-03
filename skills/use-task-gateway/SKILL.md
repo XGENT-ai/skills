@@ -18,7 +18,7 @@ description: '用于服务提供方发布执行服务与 Workflow 动作到 Task
 | 服务提供方发布/更新执行能力、登记服务或 Workflow 动作目录 | [references/publishing.md](references/publishing.md)；涉及 Worker 安装时再读 workers.md |
 | 用户代表调用、后台 SA、manifest 与换票排错 | [references/authentication.md](references/authentication.md) |
 | HTTP 提交、持久化、幂等、状态、取消、回调、重试 | [references/task-api.md](references/task-api.md) |
-| 新接 VM/CLI/API 执行能力、SSH 部署能力确认、任务一直 pending 或领取后失败 | [references/workers.md](references/workers.md) |
+| 新接 VM/CLI/API 执行能力、定 agent 装在哪、SSH 部署能力确认、任务一直 pending 或领取后失败 | [references/workers.md](references/workers.md) |
 | 明确接入 workflow 引擎动作目录、placement/lease 或运行中止 | [references/workflow-actions.md](references/workflow-actions.md)；先核验引擎专用身份 |
 
 实施普通 App 接入时读取 authentication.md 与 task-api.md；已有执行服务时不用改节点部署。
@@ -40,7 +40,7 @@ description: '用于服务提供方发布执行服务与 Workflow 动作到 Task
 
 `API_BASE_URL` 若指向内部 `portal-api`，只用于门户 API，不能直接拼 `/svc/task-gateway`。容器内直连 Gateway HTTP 地址仅采用部署配置已明确的地址。`:8081` 是内部支撑面，不是任务 API。旧 HTTP API-Key、admin-ui 和任务 SSE 路由已退场。
 
-原生 gRPC 是独立协议：请求 payload 为 JSON 编码字符串，状态为 protobuf 枚举，任务不进入 Portal 租户可见集，且没有 HTTP 提交幂等契约。若用户明确选用它，依据目标部署的 `proto/src/gateway.proto` 和凭据约束接入，不套用本文 HTTP 重试策略。
+原生 gRPC 是独立协议：请求 payload 为 JSON 编码字符串，状态为 protobuf 枚举，任务不进入 Portal 租户可见集，且没有 HTTP 提交幂等契约。若用户明确选用它，依据网关随部署提供的 `gateway.proto` 定义和凭据约束接入，不套用本文 HTTP 重试策略。
 
 ## 调用方实施要点
 
@@ -63,4 +63,6 @@ description: '用于服务提供方发布执行服务与 Workflow 动作到 Task
 
 ## 契约维护依据
 
-本包任务接入契约以 `xgent-ai-task-gateway` 提交 `5e90da9` 为基线（2026-10-16 核对）；SSH 接入说明已核对 `aeca179`（1.9.3，2026-10-17）。提供方发布与来源可见性说明按 2026-11-11 的服务、ops 与动作目录实现核对。可整目录移到其他 App 使用。引用的源码路径是维护线索，不是运行依赖。若能访问更新源码，优先核对 `gateway/src/portal/{gate,tasks,services,ops,routes,onboarding}.rs`、`gateway/src/portal/workflow_actions/`、`gateway/src/agent/config.rs` 和 `proto/src/gateway.proto`；其次参考 `docs/API.md`、`docs/portal-app-contract.md`、`docs/PORTAL-APP-INTEGRATION.md`。部署可能落后于源码，需通过目标环境验证能力。
+本包是可整目录搬走的独立说明，不依赖任何仓库源码或文档路径；只看这一包就能完成接入。所述行为按 2026-12-03 的网关能力核对：任务接入契约、SSH 接入与服务机构升级、机器地址上报（agent 1.9.1）、平台自有机器可位于私网、handler bundle 与 workflow 动作的密钥交付。
+
+部署可能落后于本节：接入前用目标环境自己能读到的东西核实 —— `GET /v1/onboarding` 的 `auto_deploy` 与 `binaries`、readiness 里的 `agentVersion`/`bundleCurrent`/`secretsSupported`、节点心跳字段，以及一次真实提交到终态的闭环。本节与实测冲突时以实测为准，并把差异反馈给网关维护方，不要自行把接口行为改写成另一套。

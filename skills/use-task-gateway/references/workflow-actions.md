@@ -57,6 +57,8 @@ businessKey 的提交查重范围实际为 `(tenant, target service)`，摘要�
 
 中止信号通过下一次节点心跳送达，新 agent 终止对应进程树或不启动尚未执行的任务；旧 agent 可能继续执行，迟到结果被拒绝。aborting 响应不证明物理进程已停止；取消/中止不当成可重试执行失败。流程终态通知依赖回查；body.callback 上下文不是已实现的可靠终态推送。
 
+需要向执行器下发密钥时用 `secretScope`，不要往 payload 或 metadata 里塞凭据；作用域、节点前提与失败码见 [workers.md](workers.md#任务密钥仅-workflow-动作面)。
+
 ## placement / lease
 
 解析顺序：活跃 lease 的健康节点 → affinityKey 一致性哈希 → 共享队列。prefer 默认允许回退；require 缺 leaseKey/affinityKey 时 VALIDATION_FAILED，有 leaseKey 但 lease/哈希均无法派发时返回 PLACEMENT_UNAVAILABLE + error.details.retryable=true。仅有 affinityKey 的哈希路径即使 require 也可回退共享队列，不能当强制粘连。哈希随节点池变动，不代表固定物理机器。
@@ -65,4 +67,4 @@ leaseTtlS 默认 7200，钳制到 300–86400；带同 lease 的提交及回放�
 
 runner 需要稳定 agent_id 和 workspace_root 才使用 lease 工作目录。并发同 lease 共享目录，lease 不提供步骤互斥；引擎保证写操作顺序。流程整体结束后 release；释放范围为同租户 leaseKey 的所有 active 服务行，未知 key 返回 released=false 且成功，不是 404；不要每个步骤结束就释放后续还要使用的现场。
 
-当前实现维护入口：`gateway/src/portal/workflow_actions/{handlers,dto,catalog,placement,idempotency}.rs`。目标部署的目录与能力以实际接口为准，不复制历史一盒的动作列表、镜像版本或固定 CI 服务名。
+目标部署的动作目录与能力以实际接口响应为准，不复制历史一盒的动作列表、镜像版本或固定 CI 服务名。
