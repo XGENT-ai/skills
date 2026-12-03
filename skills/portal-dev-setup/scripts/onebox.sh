@@ -260,8 +260,10 @@ compose_args() {
     printf '%s\0' --profile "app-$k"
     # 清单型 App（onebox.sh add 生成过片段的）也归 dc 管：这样 up/ps/logs/down 都看得见它们，
     # 而不是只有 add 那一次 -f 才带上。
-    [ -f "$HOME_DIR/generated/$k.yml" ] && printf '%s\0' -f "$HOME_DIR/generated/$k.yml"
-    [ -f "$SKILL_DIR/services/$k.extra.yml" ] && printf '%s\0' -f "$SKILL_DIR/services/$k.extra.yml"
+    if [ "${ADD_LAYER_KEY:-}" != "$k" ]; then
+      [ -f "$HOME_DIR/generated/$k.yml" ] && printf '%s\0' -f "$HOME_DIR/generated/$k.yml"
+      [ -f "$SKILL_DIR/services/$k.extra.yml" ] && printf '%s\0' -f "$SKILL_DIR/services/$k.extra.yml"
+    fi
   done
   # 门户日志采集段已并入 docker-compose.onebox.yml。这行只为【老抽取资产】的家目录兜底：
   # 那些 portal-onebox/ 里还有独立的 portal-logs.yml（旧镜像取出的），照老规矩叠加；
@@ -940,6 +942,15 @@ _portal_services_up() {
 _svc_running() { [ -n "$(dc ps -q "$1" 2>/dev/null || true)" ]; }
 # /svc、CSP 与站点路由由 gateway-publisher 从已提交的清单生成、验证并整代应用（与生产同一发布器）；
 # 注册之后不需要、也不能手工 reload 反代，这里只确认发布器在跑。
+# register-app 读清单文件；文件含 dev 密钥，只在注册这一刻存在。
+_register_manifest() {
+  local key="$1" file="$HOME_DIR/.add-$1.manifest.json" rc=0
+  (umask 077; printf '%s\n' "$2" > "$file") || return 1
+  dc run --rm --no-deps -v "$HOME_DIR:/devkit:ro" portal-api bun run register-app "/devkit/.add-$key.manifest.json" || rc=$?
+  rm -f "$file"
+  return "$rc"
+}
+
 _gateway_publish_note() {
   if _svc_running gateway-publisher; then
     info "   路由变更由网关发布器应用（数秒内生效；$0 dc logs gateway-publisher 看发布结果）"
@@ -1258,7 +1269,7 @@ cmd_add() {
       *) key="$1"; shift ;;
     esac
   done
-  [ -n "$key" ] || die "用法：${0} add <key> [--image <ref>] [--manifest <文件>] [--from <门户地址>]"
+  [[ "$key" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "用法：${0} add <key> [--image <ref>] [--manifest <文件>] [--from <门户地址>]"
   # 清单来源优先级：--manifest <文件> > --from / MANIFEST_STORE > 镜像自带样例。
   # 配了 MANIFEST_STORE 就不必每次敲 --from（地址与只读令牌都在 .xgent-registry.env 里）。
   load_registry_config || true
@@ -1299,10 +1310,26 @@ cmd_add() {
     console.log(`M_XTARGETS=${(m.exchangeTargets ?? []).join(" ")}`);
     console.log(`M_MIGRATE=${(d.migrateArgs ?? []).join(" ")}`);
     console.log(`M_DEPS=${(m.dependencies ?? []).join(" ")}`);
-  ' 2>/dev/null)" || die "解析清单失败 —— 它可能不是一份合法的 app.manifest.json。"
+    const components = d.components ?? [];
+    console.log(`M_COMPONENTS=${components.length}`);
+    for (const c of components) {
+      if (!/^[a-z][a-z0-9-]{0,30}$/.test(c.name) || c.name === "server") throw new Error("invalid component name");
+      if (Object.entries(c.env ?? {}).some(([k, v]) => !/^[A-Z][A-Z0-9_]*$/.test(k) || v !== "") || c.envFile !== undefined)
+        throw new Error("component values belong in the local environment file");
+    }
+    console.log(`M_COMPONENT_FILES=${components.map((c) => `${c.name}:${Object.keys(c.env ?? {}).join(",")}`).join(" ")}`);
+  ' 2>/dev/null)" || die "解析清单失败 —— 组件只声明 env 键名，值与路径在本机配置。"
   local M_KEY="" M_TYPE="" M_IMAGE="" M_PORT="" M_HEALTH="" M_SA="" M_ENV="" M_GEN="" M_KAFKA="" M_VDB="" M_XTARGETS="" M_MIGRATE="" M_DEPS=""
-  eval "$(printf '%s' "$fields" | sed 's/^\([A-Z_]*\)=\(.*\)$/\1="\2"/')"
+  local M_COMPONENTS=0 M_COMPONENT_FILES="" field value
+  while IFS='=' read -r field value; do
+    case "$field" in
+      M_KEY|M_TYPE|M_IMAGE|M_PORT|M_HEALTH|M_SA|M_ENV|M_GEN|M_KAFKA|M_VDB|M_XTARGETS|M_MIGRATE|M_DEPS|M_COMPONENTS|M_COMPONENT_FILES) printf -v "$field" '%s' "$value" ;;
+    esac
+  done <<< "$fields"
   [ "$M_KEY" = "$key" ] || die "清单里的 listingKey 是「${M_KEY}」，与你要加的「${key}」对不上。"
+  if [ "$M_COMPONENTS" -gt 0 ] && [ "$key" = "$APP_KEY" ] && [ -n "$APP_IMAGE" ]; then
+    die "${key} 已由 devkit 的 APP_IMAGE 承载；取消该配置后再用 add 部署组件。"
+  fi
   info "   ${M_KEY}  type=${M_TYPE}  port=${M_PORT}  sa=${M_SA}"
 
   # 依赖预检：register-app 要求 dependencies 里每个 key 在【这台门户】已有清单，否则
@@ -1327,17 +1354,20 @@ cmd_add() {
 
   # ② 镜像：清单里的相对名按 <REGISTRY>/<ONEBOX_PROJECT>/ 补全（版本由清单钉住，可复现）
   local ivar ref; ivar="$(printf '%s' "$key" | tr 'a-z-' 'A-Z_')_IMAGE"
-  ref="${want_image:-$(_eff "$ivar")}"
-  if [ -z "$ref" ]; then
-    [ -n "$M_IMAGE" ] || die "清单里没有 deployDescriptor.image，也没给 --image。
-陪调用的平台侧 App 镜像在 ${REGISTRY:-<REGISTRY>}/${ONEBOX_PROJECT:-${PROJECT:-<ONEBOX_PROJECT>}}/${key}:<tag> 下 —— 用 --image 给全引用（tag 找门户团队确认），并请该 App 在清单里补上 deployDescriptor.image。"
+  local image_base=""
+  if [ -n "${REGISTRY:-}" ] && [ -n "${ONEBOX_PROJECT:-${PROJECT:-}}" ]; then
+    image_base="${REGISTRY}/${ONEBOX_PROJECT:-${PROJECT:-}}"
+  fi
+  ref="$want_image"
+  if [ -z "$ref" ] && [ -n "$M_IMAGE" ]; then
     case "$M_IMAGE" in
-      */*) ref="$M_IMAGE" ;;                       # 已经带项目/域名，原样用
-      *) load_registry_config || true
-         [ -n "${REGISTRY:-}" ] || die "还没配拉取凭证 —— 先按 SKILL.md §0 放一份 .xgent-registry.env。"
-         ref="${REGISTRY}/${ONEBOX_PROJECT:-${PROJECT:-}}/${M_IMAGE}" ;;
+      */*) ref="$M_IMAGE" ;;
+      *) [ -n "$image_base" ] || die "相对镜像 ${M_IMAGE} 需要 REGISTRY 与 ONEBOX_PROJECT。"
+         ref="$image_base/$M_IMAGE" ;;
     esac
   fi
+  ref="${ref:-$(_eff "$ivar")}"
+  [ -n "$ref" ] || die "清单里没有 deployDescriptor.image，也没给 --image；请指定 App 镜像。"
   info "② 镜像 ${ref}"
   if docker image inspect "$ref" >/dev/null 2>&1; then info "   本地已有，跳过拉取"
   else
@@ -1391,20 +1421,36 @@ cmd_add() {
   # 才真的是同一把（这一条对镜像自带样例同样生效：它们自带的明文 dev secret 与容器 env
   # 里那把本来就不是同一把，只是没人验过自省）。临时文件用完即删。
   # 两把密钥走 stdin 的前两行，不走 `-e`：命令行参数同机 `ps` 可见。
-  printf '%s\n%s\n%s' "$sec" "$asec" "$mj" | dc run --rm --no-deps -T portal-api bun -e '
+  # 一盒的组件路由直接按库里登记的组件 http 端口出：库里只能是已经跑起来的那份。新清单改动组件
+  # 路由时，这里先登记沿用当前组件 http 的清单，⑦ 组件就位后再登记完整清单；⑦ 失败则旧路由不动。
+  dc up -d postgres >/dev/null 2>&1 || true
+  local applied manifests reg_now reg_after=""
+  applied="$(dc exec -T postgres psql -U postgres -d "$(_eff POSTGRES_DB xgent-portal)" -tAc "SELECT deploy_descriptor->'components' FROM marketplace_listings WHERE listing_key = '$key'" | tr -d '\r\n')" \
+    || die "读不到本地门户的清单表（postgres 还没就绪或还没 migrate）。"
+  manifests="$(printf '%s\n%s\n%s\n%s' "$sec" "$asec" "$applied" "$mj" | dc run --rm --no-deps -T portal-api bun -e '
     let raw=""; for await (const c of Bun.stdin.stream()) raw += new TextDecoder().decode(c);
-    const a = raw.indexOf("\n"); const b = raw.indexOf("\n", a + 1);
-    const secret = raw.slice(0, a);
-    const appSecret = raw.slice(a + 1, b);
-    const m = JSON.parse(raw.slice(b + 1));
+    const [secret, appSecret, appliedRaw] = raw.split("\n", 3);
+    const m = JSON.parse(raw.split("\n").slice(3).join("\n"));
     m.serviceAccount = { ...(m.serviceAccount ?? {}), secret };
+    m.deployDescriptor = { ...m.deployDescriptor, image: Bun.argv[1] };
     // 空 = 这个 App 不是交换发起方；写进去反而会让 register-app 白跑一次 wire。
     if (appSecret) m.exchangeInitiatorSecret = appSecret;
-    console.log(JSON.stringify(m, null, 2));
-  ' > "$HOME_DIR/.add-$key.manifest.json" || die "注入 dev 密钥失败。"
-  dc run --rm --no-deps -v "$HOME_DIR:/devkit:ro" portal-api bun run register-app "/devkit/.add-$key.manifest.json" \
-    || { rm -f "$HOME_DIR/.add-$key.manifest.json"; die "注册失败 —— 看上面的报错。"; }
-  rm -f "$HOME_DIR/.add-$key.manifest.json"
+    const routes = (cs) => JSON.stringify((cs ?? []).filter((c) => c.http).map((c) => [c.name, c.http.port]).sort());
+    const current = new Map((appliedRaw ? JSON.parse(appliedRaw) : []).filter((c) => c.http).map((c) => [c.name, c.http.port]));
+    // 新清单可能把旧 HTTP 口改作同组件的固定口；暂存版只为保留旧路由，不登记该固定口（容器仍按完整清单生成）。
+    const components = m.deployDescriptor.components?.map(({ http, ...c }) => {
+      if (!current.has(c.name)) return c;
+      const port = current.get(c.name);
+      return { ...c, ...(c.ports ? { ports: c.ports.filter((p) => p.container !== port) } : {}), http: { port } };
+    });
+    const first = components && routes(components) !== routes(m.deployDescriptor.components) ? { ...m, deployDescriptor: { ...m.deployDescriptor, components } } : null;
+    console.log(JSON.stringify(first ?? m));
+    console.log(first ? JSON.stringify(m) : "");
+  ' "$ref")" || die "注入 dev 密钥失败。"
+  local nl=$'\n'
+  reg_now="${manifests%%"$nl"*}"
+  [[ "$manifests" != *"$nl"* ]] || reg_after="${manifests#*"$nl"}"
+  _register_manifest "$key" "$reg_now" || die "注册失败 —— 看上面的报错。"
   _gateway_publish_note
 
   info "⑤ 建库 xgent-${key}"
@@ -1421,35 +1467,72 @@ cmd_add() {
   if [ "$M_VDB" = 1 ]; then
     if ! _ensure_vectordb "$key" "$PREFIX"; then _vectordb_add_warning "$key"; fi
   fi
-  {
-    echo "# 由 onebox.sh add ${key} 从 manifest 生成 —— 不要手改，重跑 add 会覆盖。"
-    echo "services:"
-    echo "  ${key}-server:"
-    echo "    image: \${${ivar}:?}"
-    echo "    platform: \${${PREFIX}_PLATFORM:-\${APP_PLATFORM:-}}"
-    echo "    restart: unless-stopped"
-    # ⚠️ 绝对路径。compose 里的相对路径按【第一个 -f】的目录解析（= 一盒根），不是按本文件
-    #    所在目录 —— 写 ../compose.env 会解析到一盒根的上一级，报 env file not found（实测）。
-    #    这是生成文件、随机器走、已被 .gitignore 挡住，绝对路径没有副作用。
-    echo "    env_file: [\"${ENV_FILE}\"]"
-    echo "    environment:"
-    # 网关按 <key>-server:<deployDescriptor.port> 出路由，PORT 缺省就是清单端口；
-    # <PREFIX>_PORT 只用于镜像另需同值时显式重申，改成别的值会让 /svc/<key> 502。
-    echo "      PORT: \"\${${PREFIX}_PORT:-${M_PORT}}\""
-    echo "      PORTAL_INTROSPECT_URL: http://portal-api:3000/api/tokens/introspect"
-    echo "      ${PREFIX}_SA_CLIENT_ID: ${M_SA}"
-    echo "      ${PREFIX}_SA_CLIENT_SECRET: \${${svar}}"
-    # 发起方才有：门户库里那把（register-app 从清单读）与容器里这把必须同源，否则
-    # 跨应用交换在【发起方】上 401，而错看起来像是被调方的问题。
-    [ -n "$M_XTARGETS" ] && echo "      ${PREFIX}_APP_SECRET: \${${avar}}"
-    # 库连接串：<PREFIX>_DATABASE_URL 是生产的约定名（批准时按它建库并注入，发版 preflight 也要求它）；
-    # 后两个是旧名，留给还没改名的镜像。三个都指向同一个库。
-    echo "      ${PREFIX}_DATABASE_URL: postgres://postgres:postgres@postgres:5432/xgent-${key}"
-    echo "      ${PREFIX}_PG_DSN: postgres://postgres:postgres@postgres:5432/xgent-${key}"
-    echo "      DATABASE_URL: postgres://postgres:postgres@postgres:5432/xgent-${key}"
-    echo "    expose: [\"\${${PREFIX}_PORT:-${M_PORT}}\"]"
-    echo "    networks: { default: { aliases: [${key}-server] } }"
-  } > "$out"
+  local spec name keys env_path old_proxy=0 new_proxy=0 listing_id staged
+  local component_services=()
+  if [ -n "$M_COMPONENT_FILES" ]; then
+    mkdir -p "$HOME_DIR/app-env"
+    for spec in $M_COMPONENT_FILES; do
+      name="${spec%%:*}"; keys="${spec#*:}"
+      env_path="$HOME_DIR/app-env/$key.$name.env"
+      if [ ! -e "$env_path" ]; then
+        (umask 077; printf '# %s · KEY=value\n' "$key.$name"; [ -z "$keys" ] || printf '%s\n' "$keys" | tr ',' '\n' | awk '{print "# " $0 "="}') > "$env_path"
+      fi
+      # Raw env_file has Docker CLI semantics. Bare KEY inheritance is not supported.
+      awk '{ sub(/^[ \t]*/, ""); sub(/\r$/, ""); if ($0 !~ /^(#|$)/ && index($0,"=") == 0) exit 1 }' "$env_path" \
+        || die "$key.$name 的环境文件含裸键，请使用 KEY=value。"
+      component_services+=("$key.$name")
+    done
+  fi
+  listing_id="$(dc exec -T postgres psql -U postgres -d "$(_eff POSTGRES_DB xgent-portal)" -tAc "SELECT id FROM marketplace_listings WHERE listing_key = '$key'")"
+  [[ "$listing_id" =~ ^[0-9a-f-]{36}$ ]] || die "未读到 ${key} 的 listing ID。"
+  [ ! -f "$out" ] || ! grep -q '"reverse-proxy":' "$out" || old_proxy=1
+  staged="$(mktemp "$gen/.${key}.XXXXXX")"
+  # JSON is a subset of Compose YAML; never splice component argv, keys or paths into YAML syntax.
+  if ! printf '%s' "$mj" | dc run --rm --no-deps -T portal-api bun -e '
+    import { createHash } from "node:crypto";
+    const [key,id,home,file,imageBase,prefix,ivar,svar,avar] = Bun.argv.slice(1);
+    const m = await Bun.stdin.json(); const d = m.deployDescriptor ?? {};
+    const componentNet = `app-${key}`;
+    const volume = (name) => `xgent-app-${id}.${name}`;
+    const mount = (entries) => (entries ?? []).map(({ volume: name, target, readOnly }) => ({ type: "volume", source: volume(name), target, ...(readOnly ? { read_only: true } : {}) }));
+    const limits = (r) => ({ ...(r?.cpu === undefined ? {} : { cpus: r.cpu }), ...(r?.memMi === undefined ? {} : { mem_limit: `${r.memMi}m` }) });
+    const env = (name) => "${" + name + "}";
+    const literal = (v) => v.replaceAll("$", () => "$$");
+    const db = `postgres://postgres:postgres@postgres:5432/xgent-${key}`;
+    const port = env(`${prefix}_PORT:-${d.port ?? 8080}`);
+    const services = Object.fromEntries((d.components ?? []).map((c) => {
+      const name = `${key}.${c.name}`;
+      if (!c.image.includes("/") && !imageBase) throw new Error(`组件 ${c.name} 的相对镜像需要 REGISTRY 与 ONEBOX_PROJECT`);
+      const image = c.image.includes("/") ? c.image : `${imageBase}/${c.image}`;
+      return [name, { image: literal(image), restart: "unless-stopped",
+        ...(c.args ? { command: c.args.map(literal) } : {}),
+        networks: { [componentNet]: { aliases: [c.name] } },
+        env_file: [{ path: literal(`${home}/app-env/${name}.env`), format: "raw" }],
+        volumes: mount(c.mounts),
+        ports: (c.ports ?? []).map((p) => `${p.bindAddress ?? "127.0.0.1"}:${p.host}:${p.container}/${p.protocol ?? "tcp"}`),
+        ...limits(c.resources), labels: { "xgent.io/app": key, "xgent.io/component": c.name },
+      }];
+    }));
+    const withComponents = Object.keys(services).length > 0;
+    const main = { image: env(`${ivar}:?`), platform: env(`${prefix}_PLATFORM:-${env("APP_PLATFORM:-")}`), restart: "unless-stopped",
+      env_file: [literal(file)], environment: {
+        PORT: port, PORTAL_INTROSPECT_URL: "http://portal-api:3000/api/tokens/introspect",
+        [`${prefix}_SA_CLIENT_ID`]: literal(m.serviceAccount.clientId), [`${prefix}_SA_CLIENT_SECRET`]: env(svar),
+        ...(m.exchangeTargets?.length ? { [`${prefix}_APP_SECRET`]: env(avar) } : {}),
+        [`${prefix}_DATABASE_URL`]: db, [`${prefix}_PG_DSN`]: db, DATABASE_URL: db,
+      }, expose: [port], networks: { default: { aliases: [`${key}-server`] }, ...(withComponents ? { [componentNet]: { aliases: ["server"] } } : {}) },
+      ...(d.mounts?.length ? { volumes: mount(d.mounts) } : {}), ...limits(d.resources),
+      ...(withComponents ? { labels: { "xgent.io/components-digest": createHash("sha256").update(JSON.stringify(services)).digest("hex") } } : {}),
+    };
+    const proxy = d.components?.some((c) => c.http) ? { "reverse-proxy": { networks: { default: {}, [componentNet]: {} } } } : {};
+    console.log(JSON.stringify({ services: { [`${key}-server`]: main, ...services, ...proxy },
+      ...(withComponents ? { networks: { [componentNet]: {} } } : {}),
+      ...(d.volumes?.length ? { volumes: Object.fromEntries(d.volumes.map(({name}) => [volume(name), { name: volume(name) }])) } : {}),
+    }, null, 2));
+  ' "$key" "$listing_id" "$HOME_DIR" "$ENV_FILE" "$image_base" "$PREFIX" "$ivar" "$svar" "$avar" > "$staged"; then
+    rm -f "$staged"; die "无法生成 ${key} 的 Compose 配置。"
+  fi
+  ! grep -q '"reverse-proxy":' "$staged" || new_proxy=1
   info "⑥ 生成 ${out#"$HOME_DIR"/}"
   # requiredEnv 里【既不在上面生成的片段、也不在 compose.env】的键 —— 一盒版的 REQUIRED_ENV_MISSING
   # （生产还会把平台代为供给的键算作已提供，一盒只有这两处来源）。在这里点名，而不是等容器缺变量退出。
@@ -1497,12 +1580,39 @@ cmd_add() {
     _objectstore_up
     dc up -d postgres >/dev/null
     # shellcheck disable=SC2086
-    XGENT_ONEBOX_HOME="$HOME_DIR" dc -f "$out" ${extra_args[@]+"${extra_args[@]}"} run --rm --no-deps "${key}-server" $M_MIGRATE \
+    ADD_LAYER_KEY="$key" dc -f "$staged" ${extra_args[@]+"${extra_args[@]}"} run --rm --no-deps "${key}-server" $M_MIGRATE \
       || warn "${key}-server ${M_MIGRATE} 失败 —— 看上面的报错（多半是 env 值没到位）"
   fi
 
   info "⑦ 起容器"
-  XGENT_ONEBOX_HOME="$HOME_DIR" dc -f "$out" ${extra_args[@]+"${extra_args[@]}"} up -d "${key}-server"
+  local owned id component current_components
+  current_components=" $(printf '%s ' ${component_services[@]+"${component_services[@]}"})"
+  owned="$(docker ps -a --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-$COMPOSE_PROJECT}" \
+    --filter "label=xgent.io/app=$key" --filter 'label=xgent.io/component' --format '{{.ID}} {{.Label "xgent.io/component"}}')" \
+    || { rm -f "$staged"; die "无法枚举 ${key} 的已纳管组件。"; }
+  while read -r id component; do
+    [ -n "$id" ] || continue
+    case "$current_components" in *" $key.$component "*) continue ;; esac
+    docker rm -f "$id" >/dev/null || { rm -f "$staged"; die "未能移除组件 ${key}.${component}。"; }
+  done <<< "$owned"
+  if [ "$M_COMPONENTS" -gt 0 ]; then
+    ADD_LAYER_KEY="$key" dc -f "$staged" ${extra_args[@]+"${extra_args[@]}"} up -d --no-deps "${component_services[@]}" \
+      || { rm -f "$staged"; die "${key} 的组件未能启动；主服务未更新。"; }
+  fi
+  local start_services=("${key}-server")
+  [ "$old_proxy" = "$new_proxy" ] || start_services+=(reverse-proxy)
+  ADD_LAYER_KEY="$key" dc -f "$staged" ${extra_args[@]+"${extra_args[@]}"} up -d "${start_services[@]}" \
+    || { rm -f "$staged"; die "${key} 的服务未能启动。"; }
+  mv "$staged" "$out"
+  if [ -n "$reg_after" ]; then
+    info "⑦b 组件已就位，登记新的组件路由"
+    _register_manifest "$key" "$reg_after" || die "组件已启动，但组件路由仍是旧声明 —— 看上面的报错后重跑 ${0} add ${key}。"
+    _gateway_publish_note
+  fi
+  if ! _has_catalog "$key"; then
+    CATALOG="${CATALOG:+$CATALOG,}$key"
+    _env_set XGENT_APP_CATALOG "$CATALOG"
+  fi
 
   echo; info "⑧ 冒烟"
   # amd64 镜像在 Apple Silicon 上走仿真，冷启动能到两分钟（observability 实测 ~100s）：等 120s。

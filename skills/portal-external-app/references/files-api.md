@@ -76,7 +76,7 @@ query：`name`（必填）、`spaceId?`、`folder?`、`onBehalfOf?`；请求体�
 
 ### 3.4 分片预签名直传（大小无需预先知道）
 
-五个控制请求都走本节上方的 Files REST 基址，带具有 `files.write` 的 TDT；分片 PUT 发往存储 URL，**不带 TDT**。服务态不传 `spaceId` 时写本 App 应用空间；只有该空间的所属 App 能传 `onBehalfOf`，值为仍有效的租户成员用户 ID。完成后成员能在「我的应用文件」打开文件。个人文件只有上传者可以管理会话；应用空间文件需要 editor。
+五个控制请求都走本节上方的 Files REST 基址，带具有 `files.write` 的 TDT；分片 PUT 发往存储 URL，**不带 TDT**。服务态不传 `spaceId` 时写本 App 应用空间；只有该空间的所属 App 能传 `onBehalfOf`，值为仍有效的租户成员用户 ID。完成后成员能在「我的应用文件」打开文件。个人和团队空间的文件只有上传者可以管理会话，且须仍是该空间的 editor；应用空间文件需要 editor。complete 成功前，该 `fileId` 的下载与预览返回 `VALIDATION_FAILED`。
 
 | 请求 | 请求体 | 成功的 `data` |
 | --- | --- | --- |

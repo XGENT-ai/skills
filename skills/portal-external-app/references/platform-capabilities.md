@@ -94,6 +94,10 @@ bucket 与凭据优先于托管池；存储位置由 Files 解析，调用 App �
 - **租户级配置**：micro/service 均可用 `adminPages.tenant` 或 `tenantConfig` 声明 schema，micro 还可嵌入自定义页；都在租户 › 应用管理 › 配置，不再按 App 手写 AppForm Section。
 - **AI 功能**：终端用户面**不出现模型选择器**，服务端按场景解析模型。
 
+### 实时组件需要 Redis
+
+不要把 LiveKit 等组件接到平台的共享 Redis：Redis 发布/订阅不按逻辑库号隔离，换 DB index 不能区分频道。把 Redis 作为本 App 的独立组件，例如 `{"name":"redis","image":"registry.example.test/apps/demo:redis-v7"}`；镜像用本 App 仓库段的双架构 tag，不声明 `ports` 或 `http`，同组组件连 `redis:6379`。平台给主服务的 Redis 配置不注入组件。字段和网络见[组件部署契约](integration-contract.md#11-随-app-部署的组件)。
+
 ## 有配额需求？用平台的套餐管理，不许自建
 
 **红线：外部服务不自建配额/套餐/计费。** 配额的唯一事实源是平台的套餐矩阵；对方在自己库里存

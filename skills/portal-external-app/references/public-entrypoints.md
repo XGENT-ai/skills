@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 匿名 SPA、分享页面 | `/apps/<listingKey>/…` | 匿名页不先强制 SDK 登录；读取的数据仍需业务授权 |
 | 后端直接返回 HTML、公开回调 | `/svc/<listingKey>/…` | 平台去掉服务前缀；App 自己区分匿名与受保护路由，公开服务应常驻 |
+| 随 App 部署的组件 API / WebSocket | `/svc/<key>.<component>/…` | 组件声明 `http.port`，主 App 与组件上游均可路由；组件自己验证令牌 |
 | 租户站点、独立域名 | `publicEntrypoints` + Sites 服务 | 入口声明、服务特权、平台站点配置、租户权益及路由就绪 |
 | MCP/OAuth 标准元数据发现 | `oauthDiscovery` → 门户 origin 的精确 `/.well-known/…/svc/<key>` | 已部署发现能力的门户、获批声明及匿名后端元数据；见 [OAuth 发现](oauth-discovery.md) |
 
@@ -28,6 +29,14 @@ OAuth 发现只开放声明生成的精确 GET/HEAD 路径，不提供任意根�
 
 后端 HTML 自己设置 CSP；`embedCsp` 是前端 `/apps/<key>/` 托管策略，不会替代后端公开页的策略。
 匿名可达不等于数据公开：token、口令、过期、撤销、租户边界、数据源与提交配额仍由 App 验证。
+
+### 组件 HTTP、WebSocket 与媒体口
+
+平台去掉 `/svc/<key>.<component>` 前缀，把剩余路径交给组件。该入口仅提供 API 和 WebSocket，不承载同源页面，不接入 Sites。门户 Cookie 不转发给组件，组件响应的 `Set-Cookie` 不发给客户端；组件须验证查询参数或 `Authorization` 中自己的令牌。网关为响应设置沙箱 CSP。同源 `wss://` 不需要增加 `embedCsp`；网关重载会以关闭码 `1001` 断开已有连接，客户端应自动重连。
+
+媒体端口不走 `/svc`。组件 `ports` 声明固定端口与协议，宿主和容器口写同一个值；确需成员浏览器直连时显式写 `bindAddress: "0.0.0.0"` 并由运维在目标部署主机放行。`docker-host` 的组件 HTTP 口及固定口都发布在落点主机：前者放行门户主机，后者仅按交付契约给成员浏览器或指定调用方放行。TURN/TLS 443 不由门户提供。
+
+以 LiveKit v1.8.4 为例：信令 HTTP `7880` 用 `/svc/<key>.livekit`；媒体 `7882/udp`、回落 `7881/tcp` 直连落点。清单的 `livekit` 组件声明 `"env": { "LIVEKIT_CONFIG": "" }`，值只放组件环境文件（一盒为 `app-env/<key>.livekit.env`，生产为运维在审批时指定的受管文件），审批抽屉不填。`LIVEKIT_CONFIG` 是一行（JSON 也可作为 YAML 读取）：`port` 为 7880，`rtc.udp_port` 为 7882，`rtc.tcp_port` 为 7881，`rtc.use_external_ip` 为 `false`，`rtc.node_ip` 为客户端**实际可达的落点地址**；`redis.address` 为 `redis:6379`（组件名为 `redis`），`keys` 填本环境自己的 API key/secret。不要把这个文件提交到 App 仓库。客户端与服务端 SDK 直接以 `<门户公开源>/svc/<key>.livekit` 为服务地址，SDK 追加的 `/rtc` 等子路径和令牌查询参数原样到达组件。验收要从部署网络外发布、订阅媒体，并确认实际选择 UDP 7882，而非仅看信令连接成功：LiveKit 服务端日志 `participant active` 一行的候选列表里，被选中的本端候选应为 `udp4 host <node_ip>:7882`。测试客户端不要与部署主机同机运行：同机时组件可经出站 NAT 直接回连客户端，未放行 `7882/udp` 也能通，证明不了放行。
 
 ## 3. 复用已有 Sites 能力
 

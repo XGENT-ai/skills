@@ -14,6 +14,52 @@
 
 **App 类型**：有用户前端 → `micro`（前端 dist 由平台同源托管到 `/apps/<key>/`；门户主机与 CDN 入口各提供一份，CSP 相同，入口上的 `/svc` 跨源由网关应答，后端 CORS 名单不用加入口来源）；无前端 → **`service`**（headless：应用市场/应用中心不露卡、不可打开，仅作被调用方；平台控制台清单管理仍可治理，可作依赖被补装）。
 
+### 1.1 随 App 部署的组件
+
+组件随一个 App 的单 key 进程驱动部署，可落在控制器本机或登记的 `docker-host`；也可用开发一盒的 `onebox.sh add`。生产 compose 驱动与共享服务单元不支持组件、卷或挂载。非空 `components` 要求 `alwaysOn: true`。
+
+把下面示例的 `deployDescriptor` 合入自己的 `app.manifest.json`；示例为 `<listingKey>=demo`。LiveKit 和 Redis 镜像均应在本 App 仓库段 `demo` 下使用独立 tag，交付 `amd64` 与 `arm64`；越界组件镜像会在治理提案中点名，由审批人决定。别把生产节点直接拉公共镜像作为交付前提。
+
+```json
+{
+  "deployDescriptor": {
+    "image": "registry.example.test/apps/demo:v1",
+    "port": 8080,
+    "alwaysOn": true,
+    "resources": { "cpu": "1.00", "memMi": 256 },
+    "volumes": [{ "name": "recordings" }],
+    "mounts": [{ "volume": "recordings", "target": "/data" }],
+    "components": [
+      {
+        "name": "livekit",
+        "image": "registry.example.test/apps/demo:livekit-v1.8.4",
+        "env": { "LIVEKIT_CONFIG": "" },
+        "http": { "port": 7880 },
+        "ports": [
+          { "container": 7881, "host": 7881, "protocol": "tcp", "bindAddress": "0.0.0.0" },
+          { "container": 7882, "host": 7882, "protocol": "udp", "bindAddress": "0.0.0.0" }
+        ]
+      },
+      { "name": "redis", "image": "registry.example.test/apps/demo:redis-v7" }
+    ]
+  }
+}
+```
+
+| 字段 | 写法与归属 |
+| --- | --- |
+| `components[].name`, `volumes[].name` | 各自唯一，小写字母开头，1–31 位小写字母、数字或连字符，不能叫 `server`。最多 6 个组件、4 个卷。 |
+| `mounts` | 主容器和组件均可声明 `{ volume, target, readOnly? }`；引用本描述的卷，目标是容器内绝对路径，不含逗号和控制字符，同一容器内不重复。 |
+| `args`, `resources` | `args` 追加到镜像入口，最多 32 项，每项最多 1024 字符，不含控制字符。`resources.cpu` 是大于 0 的核数字符串，整数和小数各最多两位；`memMi` 是 64–262144 整数 MiB。 |
+| `ports`, `http` | `ports` 由 App 固定，宿主与容器口等值；与主 `extraPorts` 全体宿主口不重复，不用平台保留口或 80/443。缺省 `tcp`、绑定 `127.0.0.1`；主 `extraPorts` 与组件 `ports` 同形，也可写 `"protocol": "udp"`。`http.port` 只声明独立于同组件固定口的容器监听口，`http.hostPort` 归平台，清单值会被忽略。见[组件 HTTP、WebSocket 与媒体口](public-entrypoints.md#组件-httpwebsocket-与媒体口)。 |
+| `env`, `envFile` | 清单的组件 `env` 列出组件需要的全部键，值一律 `""`。每个声明键在批准前须有来源：平台在审批抽屉按组件填的非密钥单行值，或该组件受管环境文件（部署控制器主机 `/etc/xgent/` 下，审批时按组件指定）里的同名键；缺任一键不能批准。含密钥的键只放环境文件，抽屉里留空。组件清单不能带 `envFile`。文件用单行 `KEY=value`，按字面读取，不支持裸 `KEY`；同一键不能既在抽屉填值又写在文件里，否则部署在准备阶段失败。 |
+
+组件只接 App 专属网络，以组件名互访，例如 `redis:6379`。组件之间不保证启动顺序，也不等待就绪；容器带 `unless-stopped` 重启策略，依赖其他组件的进程须能重试或随重启恢复。主服务保留原来的网络，再接入专属网络，别名 `server` 和 `<key>-server`。组件不接门户共享网络，也不继承主服务的连接串、服务账号密钥或其他组件值。本机和 `docker-host` 不通过组件网络访问平台库；[开发一盒](registration-and-onebox.md#用-add-部署带组件的-app)不承诺与平台服务隔离。
+
+**部署与移除。** 镜像、受管文件和命令参数先检查。远端的每项 `args` 与挂载目标须能用字母数字和 `. _ : / = @ + , -` 组成，不能含空格或引号；不满足在准备阶段失败，不动旧容器。之后先收敛组件，再换主服务。只换主镜像不重建组件；组件变更可能连带重建主服务。组件启动失败即部署失败，已完成的组件改动不自动回滚、未到换主步骤时旧主仍在。远端删旧成功而 SSH 中断时，新实例可能尚未起来；恢复网络后从「服务部署」重试，同名新旧容器不并跑。主 `/health` 指示部署 ready；没有独立组件探活闸。组件没重建不等于 WebSocket 不断，客户端按公开入口的重连约定处理。
+
+**卷与落点。** 删除组件声明或在平台执行 stop 会拆除相应容器，租户卸载不触发拆容器。同一 listing 在同一落点换版和 stop 保留具名卷；卷不随落点迁移。即使首次主健康失败，原落点也可能留有组件；撤掉组件的新版本在部署成功前同样如此。此时先在原落点 stop 成功，再清落点或清空整个描述。换主机后会创建空卷，按业务另行备份和恢复。
+
 ## 2. 交付物（外部团队 → 平台）
 
 1. **后端镜像**：容器内监听 **8080**（可由 env 覆盖，编排统一注 8080）；服务名/网络别名 **`<listingKey>-server`**（容器形态的网关声明地址 `<listingKey>-server:<deployDescriptor.port>` 按此 DNS 命中）；多架构 **amd64 + arm64**（生产集群 amd64）；**不烘焙 `.env`/密钥**。⚠️ 只需要认这一个**容器口**；发布到宿主机的哪个口（`deployDescriptor.hostPort`）归平台按环境分配，别在镜像或 manifest 里把它当常量依赖（详见 registration-and-onebox.md）。
@@ -188,7 +234,7 @@ SDK 从自省开始计时，正缓存受真实 `exp` 截断，上限 55 秒（�
 服务自带认证体系（API-Key、节点 Token、自有 admin 会话、gRPC 端口等）时：
 
 - 凡经 `/svc/<key>` 暴露给门户侧的 HTTP 面，一律 TDT 四道闸——不得让门户侧调用方复用你的自有认证。
-- 自有节点/外部客户端面保持原认证，但**不得**从 `/svc` 暴露；`/svc` 只转发 HTTP 到 `deployDescriptor.port`（约定 8080），gRPC 等额外端口在网关契约之外，需单独规划暴露并写进交付契约。
+- 自有节点/外部客户端面保持原认证，不从主 App 的 `/svc/<key>` 暴露。声明了组件 `http.port` 的信令或 API 面用独立 `/svc/<key>.<component>`，由组件验证它自己的令牌；固定媒体口等非 HTTP 通路不经网关，需单独写进交付契约。
 - 平台/其他 App 调你：有用户上下文走令牌交换、无用户上下文走服务账号 client_credentials（scope 落你的命名空间）——不是给平台发你体系内的 API-Key。吊销、审计、租户策略都收口在门户。
 - 若有 MCP/stdio 之类**免鉴权信任面**：只限本地可信进程，发货镜像不得暴露（知识库的 `--role mcp` 规则）。
 

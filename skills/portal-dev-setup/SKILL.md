@@ -163,7 +163,7 @@ micro 型再加 `APP_FRONTEND_DIST`（前端 dist 的**绝对路径**，目录�
 | --- | --- |
 | `onebox.sh up` | **按顺序把整套铺起来**（迁移→仅空库播种→注册→起栈），已有门户数据不重种，跑完自动体检 |
 | `onebox.sh doctor` | **体检**：排查表里能自动判的都判一遍，每条给一行可直接粘的修法。**跑不通先跑它** |
-| `onebox.sh add <key>` | 把一个平台侧 App 拉进来陪调：按它的 manifest 拉镜像+注册+建库（+建桶 / `migrateArgs`）+**生成 compose**+起容器+冒烟，非破坏性；目录里的清单型 App（如 observability）`up` 会自动走这一步 |
+| `onebox.sh add <key>` | 把一个平台侧 App 拉进来陪调：按它的 manifest 拉镜像+注册+建库（+建桶 / `migrateArgs`）+**生成 compose**+起容器+冒烟，非破坏性；目录里的清单型 App（如 observability）`up` 会自动走这一步。清单带 `components` 时的值文件、服务名与路由见 `portal-external-app` 的 registration-and-onebox「用 `add` 部署带组件的 App」 |
 | `onebox.sh status` | 生效 env + 容器状态 + 宿主侧健康探测 |
 | `onebox.sh env` | 只看生效 env 与配置告警 |
 | `onebox.sh smoke` | 只跑健康探测 |

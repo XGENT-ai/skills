@@ -235,6 +235,16 @@ shasum -a 256 "$S"
   （填 `auto` 会让每次转换去 exec 一个不存在的二进制），视频海报/网格缩略图退化成图标，
   图片/PDF/文本预览不受影响。
 
+### 用 `add` 部署带组件的 App
+
+沿用共享一盒，使用彼此匹配且具备组件能力的一盒 runtime、proxy 与宿主脚本。组件随以下入口部署，而不是用 devkit `app-backend` 重复启动主服务：同一个 `APP_KEY` 已配置 `APP_IMAGE` 时先取消该 devkit 配置，不要并起两个主服务。
+
+1. 按[组件契约](integration-contract.md#11-随-app-部署的组件)写清单，组件镜像为可拉取的完整引用，或按一盒仓库配置使用相对引用。本地镜像可以先用 `docker tag` 打到该引用。
+2. 在一盒目录的 `app-env/<key>.<name>.env` 填每个组件自己的值。可在首次 `add` 前建文件，或在自动生成的注释模板里填写后重跑。使用单行 `KEY=value`；按字面读取，`$` 和引号不用转义，裸 `KEY` 拒绝。没有 `env` 键的组件也会生成只含注释的值文件，无需填写。不把组件值写入共享 `compose.env`，不提交值文件。生产的组件环境文件由运维放在部署控制器主机 `/etc/xgent/` 下并在审批时指定，与一盒的 `app-env/` 无关。
+3. 在已启动的一盒执行 `"$S" add <key> --manifest app.manifest.json`。主服务、组件、专属网络与具名卷进入 `generated/<key>.yml`，后续 `dc ps/logs/down` 可见；组件服务名为 `<key>.<name>`，如 `"$S" dc logs <key>.livekit`。带 `http` 的组件首次加入后直接从 `/svc/<key>.<name>/…` 验证，无需再 `up` 全栈。一盒不匹配 `deployRequirements`。
+
+重跑 `add` 时主镜像按 `--image` → 清单 `deployDescriptor.image` → 上次保存的 `<PREFIX>_IMAGE` 取值。只更新清单里的主镜像即可换主，不重建组件；改组件定义时先更新组件，成功后更新主服务。缺镜像等组件启动故障不会替换旧主容器；组件的 `/svc/<key>.<name>` 路由只在组件成功启动后才切到新端口或新增，失败时仍指向原来在跑的组件。撤组件不删卷，撤掉最后一个 HTTP 组件后代理退出该 App 的网络。以上网络用于 App 内按名字互访：组件只接 `app-<key>` 网络，组件名在其中解析为本 App 的组件（如 `redis` 是你的 Redis 组件，不是一盒的平台 Redis）。**不承诺一盒中组件与平台服务隔离**：组件仍可经宿主发布口连到一盒的平台服务。媒体组件的 `rtc.node_ip` 等候选地址填测试客户端能到达的一盒宿主地址：Mac 上本机客户端用局域网 IP；客户端在另一个容器里时用 `host.docker.internal` 的 IPv4，容器内连不到宿主局域网 IP 上的发布口。
+
 ### 4.2 起栈之前：躲开本机已占的端口与项目名
 
 一盒发布 reverse-proxy 80/443 → `HTTP_PORT`/`HTTPS_PORT`、postgres 5432 →
