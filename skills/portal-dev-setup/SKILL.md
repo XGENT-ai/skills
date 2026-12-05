@@ -1,7 +1,7 @@
 ---
 name: portal-dev-setup
-description: '用于在 App 自己的仓库启动、升级、重置或排查 XGENT 门户 Docker 一盒（one-box）本地联调；升级默认保留已有数据，不需克隆或修改门户源码。处理拉镜像、注册、端口、健康检查和联调故障。'
-when_to_use: "用户会说「本地起一套门户」「one-box 起不来」「联调连不上门户」时。"
+description: '用于在 App 仓库启动、升级、重置或排查 XGENT 门户 Docker 一盒（one-box），或把依赖 App 的后端和前端装进共享一盒联调，支持本地未发布、未审批的候选版。升级默认保留数据，不需克隆或修改门户源码。'
+when_to_use: "用户会说「本地起一套门户」「one-box 起不来」「把其他 App 装进一盒联调」「先联调再发版」时。"
 ---
 
 # 门户一盒 · 在自己 repo 里起一个真实门户
@@ -44,7 +44,7 @@ S="$SKILL_DIR/scripts/onebox.sh"
 常规联调的所有 App 都接进这**同一套**。`docker compose ls` 已经能看到一套在跑时，
 **别再 `init` 第二套**（init 检测到本机已有别的一盒会直接停下）：
 
-- 要拉平台侧的别的 App 进来陪调：`onebox.sh add <key>`（§2.1），它进的就是这套。
+- 要把别的 App 装进来陪调：`onebox.sh add <key>` 起后端；需要打开它的页面或试未审批候选版，按 §2.1 加前端。
 - 要调你自己的**另一个** App（在另一个 repo）：`XGENT_ONEBOX_HOME=<已有 portal-onebox/ 的路径>`
   复用那套栈跑 `register-app` / `dc`；宿主上的 dev 后端则直连一盒的 pg/redis/RustFS/Kafka（§5）。
 - 不用担心端口打架：init 挑宿主端口时逐个探测退让，一盒的 pg/redis/RustFS/Kafka 落位永远避开
@@ -163,7 +163,7 @@ micro 型再加 `APP_FRONTEND_DIST`（前端 dist 的**绝对路径**，目录�
 | --- | --- |
 | `onebox.sh up` | **按顺序把整套铺起来**（迁移→仅空库播种→注册→起栈），已有门户数据不重种，跑完自动体检 |
 | `onebox.sh doctor` | **体检**：排查表里能自动判的都判一遍，每条给一行可直接粘的修法。**跑不通先跑它** |
-| `onebox.sh add <key>` | 把一个平台侧 App 拉进来陪调：按它的 manifest 拉镜像+注册+建库（+建桶 / `migrateArgs`）+**生成 compose**+起容器+冒烟，非破坏性；目录里的清单型 App（如 observability）`up` 会自动走这一步。清单带 `components` 时的值文件、服务名与路由见 `portal-external-app` 的 registration-and-onebox「用 `add` 部署带组件的 App」 |
+| `onebox.sh add <key>` | 按清单拉镜像、注册、建库、生成 Compose、启动后端。`--version … --access-file …` 从 Manifest Store 取指定联调版本的清单和前端。目录里的清单型 App（如 observability）`up` 会自动走默认后端路径。清单带 `components` 时的值文件、服务名与路由见 `portal-external-app` 的 registration-and-onebox「用 `add` 部署带组件的 App」 |
 | `onebox.sh status` | 生效 env + 容器状态 + 宿主侧健康探测 |
 | `onebox.sh env` | 只看生效 env 与配置告警 |
 | `onebox.sh smoke` | 只跑健康探测 |
@@ -312,8 +312,8 @@ v0.2.0 实例若也丢了数据卷，重新启动前还须用 Kafka 管理账号
   进去，落 `app_portal_console`（`docker logs portal-api` 照常可用）。采集段已并入
   `onebox/docker-compose.onebox.yml`（原 portal-logs.yml 并入）；collector 只在目录含 observability 时由 `up` 签密钥并显式起。
 - 不建议去掉：它就是联调时看日志的面。坚持要去掉就把 `XGENT_APP_CATALOG` 里的 `observability` 删掉，按 §2.2 叠加自己的 logging 覆盖，再停掉 `portal-logs`；已有安装与数据不会因目录配置减少而删除。
-- 它的界面（`/apps/observability/`）**不在一盒镜像里**——那是 App 团队经发布提案上传的产物；一盒里只有服务面。
-  看落了什么用它的查询面：`POST /svc/observability/api/t<租户UUID去横线>/_search?type=logs`，**只认用户票**（`xsak_` 会 401），
+- 它的界面（`/apps/observability/`）不在一盒镜像里。默认只起后端；需要页面时按 §2.1 安装前端。
+  不装前端也可用查询 API：`POST /svc/observability/api/t<租户UUID去横线>/_search?type=logs`，**只认用户票**（`xsak_` 会 401），
   票从 `/auth/dev/start` 登进去后在浏览器里拿，或 `"$S" dc run --rm portal-api bun -e '…mintForApp…'`。
 
 ### 2.0 `register-app` 还是 `xgent-app-release`？
@@ -348,16 +348,30 @@ release-cli 在一盒里是**通的**（`/api/market/release/*` 就在 portal-ap
 > 换版时注入容器，compose.env 里那行之后可删）。`<PREFIX>` = listingKey 大写、连字符换下划线
 > （`omni-parser` → `OMNI_PARSER`）。`_APP_SECRET` 两侧不一致的症状是跨应用交换在 `/oauth/token` 401。
 
-### 2.1 再拉一个别的 App 进来（依赖多模态解析、知识库这类）
+### 2.1 安装依赖 App：后端与前端
 
-一条命令：
+复用已启动的共享一盒；如果不在一盒目录所属的仓库，先设置 `XGENT_ONEBOX_HOME=<现有一盒目录的绝对路径>`。按联调范围选一条：
 
 ```bash
-"$S" add omni-parser        # 或 knowledge / task-gateway / …
+# 只调 API：从清单目录取清单，按清单拉起后端，不安装前端
+"$S" add "$DEP_KEY"
+
+# 取其他 App 的联调版：只需要目标 App、版本号和获批凭证，不需要拿源码或手工下载包
+"$S" add "$DEP_KEY" --version "$DEP_VERSION" --access-file "$DEP_ACCESS_FILE"
+
+# 已生效版本且已有主平台同步读权：使用生产同步源
+"$S" add "$DEP_KEY" --with-frontend
 ```
 
-它按 manifest 把这个 App 装起来：拉镜像 → 注册清单+服务账号（**非破坏性、幂等**，不是那个会
-truncate 的 `db:seed:onebox`）→ 建 `xgent-<key>` 库 → **生成** compose 片段 → 起容器 → 冒烟。
+`DEP_KEY` 是依赖 App 的 `listingKey`。前端选项仅用于带后端的 `micro` App；`service` 型省略。主调试 App 继续用 `APP_FRONTEND_DIST`，不要用 `add` 覆盖其挂载。
+
+- **其他 App 的联调版**：提供方 CI 用 `@xgent/release-cli stage` 把指定版本的 manifest 和前端包投到 Manifest Store，无需提案或发布审批。联调方登录**该 Manifest Store 所在门户**，在「开发者应用」申请目标 App 的联调制品读取权。平台管理员批准后下载凭证 JSON（`chmod 600`、将 `*-onebox-access.json` 加入当前仓库的 `.gitignore`），上面的命令按凭证内的门户地址和版本取回配套清单、前端包，并校验归档摘要。授权只管清单和包；镜像仍按清单用现有 `xgent-dev` 凭证拉取。旧的 `xcat_` 不可读取联调制品。
+- **已生效版**：有同步权限时，`--with-frontend` 使用 `MANIFEST_STORE_READ_TOKEN`（`xcat_…`）从 `MANIFEST_STORE` 的 `/api/federation/apps/<key>` 和其 `/dist` 取主平台生效版。`/api/market/catalog/<key>` 只有清单，不能拿它来配前端。不要把生产同步读令牌发给仅需联调授权的开发者。
+- **只调自己构建的本地版本**：`--manifest <文件> --dist <tgz> [--image <ref>]` 可直接安装本机产物；它不是其他 App 的分发路径。三条含前端的路径都只对已启动的开发一盒开放；同 key 会替换本地版本和前端，换入可能迁移数据库的版本前须和共用者协调。
+
+前端包为 `.tgz` / `.tar.gz`，最大 200 MiB，部署在一盒同源的 `/apps/<key>/`，不需要手动上传、挂载或重建门户镜像。坏包会被拒收，不替换已有前端；修正后用原参数重试。
+
+`add` 还会注册清单和本地服务账号、建 `xgent-<key>` 库、生成 Compose 片段、启动后端并探测其健康地址。它不会清空测试租户或 App 数据。
 
 **清单声明了 `dependencies` 的**（比如 workflow 依赖 files 和 task-gateway）：注册时门户要求每个依赖在**这台一盒里**
 已经有清单，否则拒绝（`DEPENDENCY_UNAVAILABLE`），跟依赖装没装无关。`add` 会在拉镜像之前先查一遍，把缺的依赖一次列全，然后停下。
@@ -461,9 +475,8 @@ puller key 就能拉。要换版才加 `--image <ref>`。有些镜像只发了 a
 
 跑完还差**两步，都不是运维活**：
 
-1. 浏览器里勾一下：`rockie@xgent.ai` 登控制台 → 租户 → 可用应用 → 勾上它保存。
-   （service 型 App 的勾选**就是**安装；不装的话跨应用交换拿不到它的 scope。）
-2. 在**你自己**的 manifest 里两处一起加，再 `"$S" up`：
+1. **安装到同一个测试租户。** `service` 型在控制台「租户 → 可用应用」勾选即安装；`micro` 型在租户应用市场点「安装」，卡片不可见时先在「可用应用」授予。带前端的依赖从「应用中心」打开，确认 iframe 用的是本地 `/apps/<key>/`。
+2. 需要代表当前用户调用时，在**你自己**的 manifest 声明目标 scopes 和 `exchangeTargets`，再 `"$S" up`。联调时走一次实际业务调用，不以 `/health` 代替；如果依赖 App 自己也是交换发起方，首次装进租户后用**原参数**重跑 `add` 补布密钥。
 
 ```jsonc
 "scopes":          ["…", "omni_parser.read", "omni_parser.parse"],
@@ -475,9 +488,7 @@ puller key 就能拉。要换版才加 `--image <ref>`。有些镜像只发了 a
 > **为什么建库/迁移在一盒要 `add` 代劳，生产不用。** 生产上这两件各有其主：**建库**归批准时的
 > 平台供给（按约定名 `<PREFIX>_DATABASE_URL` 建库并注入，不在部署链里），**迁移**归部署链——`deployDescriptor.migrateArgs` 让 deploy-controller 在换
 > 容器**之前**跑一个一次性容器（同镜像、同 env、只换 argv），失败就让这次部署失败而**旧容器
-> 继续服务**，不会变成换完之后的崩溃循环。一盒**两样都没有**（没有 controller，`migrateArgs`
-> 一次也不会跑），所以 `add` 替你建库，迁移靠镜像自己启动时迁——**这也意味着一盒里验不出
-> `migrateArgs` 写得对不对**，那条只能等真部署。
+> 继续服务**。一盒没有部署控制器；`add` 负责建库，清单有 `migrateArgs` 时会在启动后端前以同镜像运行该命令。迁移失败会告警；看到告警不要把后端启动或 `/health` 返回当作迁移通过。
 
 ### 2.2 改 compose 的规矩（叠一层，别动 init 铺出来的）
 

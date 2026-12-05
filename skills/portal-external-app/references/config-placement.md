@@ -8,7 +8,7 @@
 
 | 这个配置是… | 放哪 | 谁改 | 生效方式 |
 | --- | --- | --- | --- |
-| **环境依赖**：地址、连接串、证书、第三方密钥；全平台一份 | 清单 `requiredEnv`（键名，值归平台）。连接类键用约定名配合 `requiredServices` 供给；非约定名由管理员绑定来源，不声明 `requiredServices[].envKey` | 平台管理员 | 修改运行环境后重启/重部署，无须为改值重建镜像 |
+| **环境依赖**：地址、连接串、证书、第三方密钥；全平台一份 | 清单 `requiredEnv`（键名，值归平台）。普通 PostgreSQL 库只列 `<PREFIX>_DATABASE_URL`，由审批人分配实例；其他服务按[供给契约](external-delivery.md)声明 | 平台管理员 | 修改运行环境后重启/重部署，无须为改值重建镜像 |
 | **业务参数**：超时、阈值、默认文案、开关；全平台一份、部署后不变 | **先在代码里给缺省值，不进清单**。确实要部署时可覆盖，才进 `requiredEnv`，并且**必须**在 `requiredEnvNotes` 里写清填什么 | 平台管理员（照你的说明填） | 修改运行环境后重启/重部署，无须为改值重建镜像 |
 | **全平台一份、要随时改** | **平台级管理页**：清单 `adminPages.platform` 声明 schema 表单或 App 嵌入页，入口在 控制台 › 应用市场 › 编辑你的应用 | 平台管理员 | 保存后由 App 应用，无须重新部署 |
 | **每个租户不同** | micro/service：`adminPages.tenant` 或 `tenantConfig` 声明 schema；micro 也可用 `adminPages.tenant.route` 嵌入 App 页面。入口在 租户 › 应用管理 › 配置 | 租户管理员 | 保存后由 App 应用，无须重新部署 |

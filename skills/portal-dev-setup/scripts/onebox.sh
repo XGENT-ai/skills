@@ -12,8 +12,13 @@
 #                              换部署资产并追加版本信息；保留现有配置、端口、密钥与数据，再跑 up。
 #   onebox.sh doctor           ★ 体检：把排查表里能自动判的都判一遍，每条给一行可直接粘的修法。
 #                              跑不通先跑它，别翻文档。
-#   onebox.sh add <key>        ★ 把一个平台侧 App 拉进来陪调（如 omni-parser 多模态解析）：
-#                              注册清单 + 建库 + 起容器。非破坏性、幂等。
+#   onebox.sh add <key>        ★ 取清单、注册、建库、起依赖 App 后端。
+#   onebox.sh add <key> --version <版本> --access-file <凭证.json>
+#                              从 Manifest Store 取该联调版本的清单和前端，再启动配套后端。
+#   onebox.sh add <key> --with-frontend [--from <主平台>]
+#                              已生效版本从生产同步源取清单和前端归档。
+#   onebox.sh add <key> --manifest <文件> --dist <tgz> [--image <ref>]
+#                              安装本地候选版，不用提交或审批；镜像可来自 docker build/load。
 #   onebox.sh pull             只（重）拉门户镜像 —— 换版本、或 latest 移动过之后用
 #   onebox.sh env              生效的关键 env + 配置告警（同键多值、端口、NODE_ENV…）
 #   onebox.sh status           env 摘要 + 容器状态 + 宿主侧健康探测
@@ -197,8 +202,9 @@ require_home() {
 }
 
 # 同一目录的配置写入必须串行，不能让两个 add 同时把同一密钥判成缺失。
-ENV_LOCK_DIR=""; ENV_LOCK_OWNER=""
+ENV_LOCK_DIR=""; ENV_LOCK_OWNER=""; ADD_DIST_TMP=""
 _env_unlock() {
+  if [ -n "$ADD_DIST_TMP" ]; then rm -f "$ADD_DIST_TMP"; fi
   [ -n "$ENV_LOCK_DIR" ] && [ -f "$ENV_LOCK_DIR/owner" ] || return 0
   [ "$(sed -n '1p' "$ENV_LOCK_DIR/owner")" = "owner=$ENV_LOCK_OWNER" ] || return 0
   rm -f "$ENV_LOCK_DIR/owner"
@@ -1204,7 +1210,7 @@ _ensure_db() { # _ensure_db <dbname>
 # 每接一个新 App 就得改一次 skill，等于把问题搬了个地方。manifest 里已经有全部所需：
 #   deployDescriptor.image → 镜像（相对名按 <REGISTRY>/<ONEBOX_PROJECT>/ 补全，版本由清单钉住）
 #   deployDescriptor.port  → 容器内端口        listingKey → 网络别名 <key>-server + 库名 xgent-<key>
-#   serviceAccount.clientId→ 自省身份          type       → micro 要不要前端
+#   serviceAccount.clientId→ 自省身份
 # 密钥【不从 manifest 来】：一盒现生成一个，同时写进本地门户 DB 与容器 env。所以清单里
 # 有没有明文密钥都无所谓（release 提交的那份本来就被 prod 模式拒收）。
 #
@@ -1254,29 +1260,129 @@ _manifest_json() { # _manifest_json KEY  → 把 manifest JSON 打到 stdout
     || die "这版一盒镜像里没有 ${key} 的清单。三条出路：① ${0} pull 换新镜像；② --manifest <你手上那份 app.manifest.json>；③ --from <在线门户地址> 从平台目录拉。"
 }
 
+_archive_get() {
+  local token="$1" url="$2"; shift 2
+  # Header via stdin so the read token is not visible in the curl command line.
+  printf 'Authorization: Bearer %s\n' "$token" |
+    curl -q -fsS --connect-timeout 10 -H @- "$url" "$@"
+}
+
+_add_frontend() {
+  dc exec -T -w /app/apps/api portal-api bun -e '
+    import { eq } from "drizzle-orm";
+    import { db, sql } from "./src/db/client";
+    import { marketplaceListings } from "./src/db/schema";
+    import { uploadListingFrontend } from "./src/modules/market/frontend";
+    const key = process.argv[1];
+    let status = 0;
+    try {
+      const [listing] = await db.select({ id: marketplaceListings.id }).from(marketplaceListings)
+        .where(eq(marketplaceListings.listingKey, key)).limit(1);
+      const archive = await Bun.stdin.arrayBuffer();
+      const result = await uploadListingFrontend(listing.id, new File([archive], "dist.tgz"), { actorId: null, actorName: "onebox add" });
+      console.log(`前端 /apps/${key}/ 已写入（${result.files} 个顶层条目）`);
+    } catch (error) {
+      console.error(error.message);
+      status = 1;
+    } finally {
+      await sql.end({ timeout: 2 });
+    }
+    // The gateway notification client may keep the event loop alive.
+    process.exit(status);
+  ' -- "$1" < "$2"
+}
+
 cmd_add() {
-  _require_objectstore_assets
-  _objectstore_image
-  _pin_postgres
-  local key="" want_image=""
+  local key="" want_image="" dist="" with_frontend=0 version="" access_file=""
   ADD_MANIFEST=""; ADD_FROM=""
   while [ $# -gt 0 ]; do
     case "$1" in
-      --image)    want_image="${2:-}"; shift 2 ;;
-      --manifest) ADD_MANIFEST="${2:-}"; shift 2 ;;
-      --from)     ADD_FROM="${2:-}"; shift 2 ;;
-      -*) die "未知参数 $1（支持 --image <ref> / --manifest <文件> / --from <门户地址>）" ;;
-      *) key="$1"; shift ;;
+      --image|--manifest|--from|--dist|--version|--access-file)
+        [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "$1 缺少参数。"
+        case "$1" in
+          --image) want_image="$2" ;;
+          --manifest) ADD_MANIFEST="$2" ;;
+          --from) ADD_FROM="$2" ;;
+          --dist) dist="$2" ;;
+          --version) version="$2" ;;
+          --access-file) access_file="$2" ;;
+        esac
+        shift 2 ;;
+      --with-frontend) with_frontend=1; shift ;;
+      -*) die "未知参数 $1；运行 $0 --help 查看 add 用法。" ;;
+      *) [ -z "$key" ] || die "add 一次只接受一个 listingKey。"; key="$1"; shift ;;
     esac
   done
-  [[ "$key" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "用法：${0} add <key> [--image <ref>] [--manifest <文件>] [--from <门户地址>]"
-  # 清单来源优先级：--manifest <文件> > --from / MANIFEST_STORE > 镜像自带样例。
-  # 配了 MANIFEST_STORE 就不必每次敲 --from（地址与只读令牌都在 .xgent-registry.env 里）。
+  [[ "$key" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "用法：${0} add <listingKey>；运行 $0 --help 查看前端安装选项。"
+  if [ -n "$version$access_file" ]; then
+    [[ "$version" =~ ^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,79}$ ]] && [ -f "$access_file" ] && [ -r "$access_file" ] \
+      || die "安装联调版本需要有效的 --version 和开发者应用下载的 --access-file。"
+    [ -z "$ADD_FROM" ] || die "联调凭证指定签发门户地址，不能与 --from 混用。"
+    with_frontend=1
+  fi
+  if [ "$with_frontend" = 1 ]; then
+    [ -z "$ADD_MANIFEST$dist$want_image" ] || die "在线取包按同一版本的清单安装，不能与 --manifest、--dist 或 --image 混用。"
+  elif [ -n "$dist" ]; then
+    [ -n "$ADD_MANIFEST" ] && [ -z "$ADD_FROM" ] || die "--dist 需要同一版本的 --manifest <文件>，不与 --from 混用。"
+    [ -f "$dist" ] && [ -r "$dist" ] && [ -s "$dist" ] || die "前端归档不存在、为空或不可读：$dist"
+    [ "$(wc -c < "$dist")" -le 209715200 ] || die "前端归档超过 200 MiB：$dist"
+  fi
+  if [ -n "$ADD_MANIFEST" ]; then
+    [ -f "$ADD_MANIFEST" ] && [ -r "$ADD_MANIFEST" ] || die "清单不存在或不可读：$ADD_MANIFEST"
+  fi
+  if [ "$with_frontend" = 1 ] || [ -n "$dist" ]; then
+    if [ "$key" = "$APP_KEY" ] && [ -n "$APP_IMAGE" ]; then
+      die "${key} 已是 APP_KEY 对应的主调试 App；请通过 APP_FRONTEND_DIST 挂载它的前端。"
+    fi
+    # shellcheck disable=SC2016
+    dc exec -T portal-api sh -c '[ "${XGENT_ONEBOX:-}" = 1 ] && [ "${NODE_ENV:-}" != production ]' </dev/null \
+      || die "带前端的 add 只用于已启动的开发一盒。请检查 XGENT_ONEBOX_HOME 和 portal-api 状态。"
+  fi
+  _require_objectstore_assets
+  _objectstore_image
+  _pin_postgres
   load_registry_config || true
-  [ -n "${ADD_FROM:-}" ] || ADD_FROM="${MANIFEST_STORE:-}"
+  [ -n "$ADD_FROM" ] || ADD_FROM="${MANIFEST_STORE:-}"
 
   info "① 取清单"
-  local mj; mj="$(_manifest_json "$key")"
+  local mj entry release digest="" source_url="" read_token="" access
+  if [ "$with_frontend" = 1 ]; then
+    if [ -n "$version" ]; then
+      access="$(dc exec -T portal-api bun -e '
+        const { listingKey, token, store } = await Bun.stdin.json();
+        if (listingKey !== process.argv[1] || typeof token !== "string" || !/^xdep_[A-Za-z0-9_-]+$/.test(token)) process.exit(1);
+        const url = new URL(store);
+        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.href !== `${url.origin}/`) process.exit(1);
+        console.log(url.origin);
+        console.log(token);
+      ' -- "$key" < "$access_file")" || die "联调凭证不可用或不属于 ${key}；请从该 Manifest Store 的开发者应用下载。"
+      source_url="${access%%$'\n'*}/api/market/catalog/${key}/integration/${version}"
+      read_token="${access#*$'\n'}"
+    else
+      read_token="${MANIFEST_STORE_READ_TOKEN:-}"
+      [ -n "$ADD_FROM" ] && [ -n "$read_token" ] || die "已生效版同步需要主平台地址和 MANIFEST_STORE_READ_TOKEN（xcat_…）。"
+      source_url="${ADD_FROM%/}/api/federation/apps/${key}"
+    fi
+    entry="$(_archive_get "$read_token" "$source_url" --max-time 20)" \
+      || die "读不到 ${key}${version:+ $version}。检查 Manifest Store 地址、读取凭证和审批状态。"
+    release="$(printf '%s' "$entry" | dc exec -T portal-api bun -e '
+      const r = await Bun.stdin.json();
+      const [key, version] = process.argv.slice(1);
+      if (r?.ok !== true || !r.data) throw new Error("Manifest Store 没有该版本；请确认 App 团队已投递制品。");
+      const { manifest, syncable, distDigest, reason } = r.data;
+      if (!manifest || manifest.listingKey !== key || (version && (r.data.version !== version || manifest.version !== version))) {
+        throw new Error("取回的清单与所选 App 或版本不符。");
+      }
+      if (syncable === false || typeof distDigest !== "string" || !/^[a-f0-9]{64}$/.test(distDigest)) {
+        throw new Error(`没有可用的前端归档（${reason ?? "缺少 dist"}）。`);
+      }
+      console.log(distDigest);
+      console.log(JSON.stringify(manifest));
+    ' -- "$key" "$version")" || die "无法使用 Manifest Store 条目。"
+    digest="${release%%$'\n'*}"; mj="${release#*$'\n'}"
+  else
+    mj="$(_manifest_json "$key")"
+  fi
   [ -n "$mj" ] || die "清单是空的。"
 
   # 用 portal-api 里的 bun 解析（不对宿主机的 python/jq 做任何假设）
@@ -1330,7 +1436,10 @@ cmd_add() {
   if [ "$M_COMPONENTS" -gt 0 ] && [ "$key" = "$APP_KEY" ] && [ -n "$APP_IMAGE" ]; then
     die "${key} 已由 devkit 的 APP_IMAGE 承载；取消该配置后再用 add 部署组件。"
   fi
-  info "   ${M_KEY}  type=${M_TYPE}  port=${M_PORT}  sa=${M_SA}"
+  info "   ${M_KEY}  type=${M_TYPE:-micro}  port=${M_PORT}  sa=${M_SA}"
+  if [ "$with_frontend" = 1 ] || [ -n "$dist" ]; then
+    [ "${M_TYPE:-micro}" = micro ] || die "只有 micro 型 App 能安装前端；无前端请省略 --dist / --with-frontend。"
+  fi
 
   # 依赖预检：register-app 要求 dependencies 里每个 key 在【这台门户】已有清单，否则
   # DEPENDENCY_UNAVAILABLE —— 而且只报第一个、带一屏堆栈。拉镜像之前一次点名全部缺的。
@@ -1352,7 +1461,17 @@ cmd_add() {
 之后在「应用管理 → 应用市场」里安装 ${key}，依赖会被一并装上、自动授予。"
   fi
 
-  # ② 镜像：清单里的相对名按 <REGISTRY>/<ONEBOX_PROJECT>/ 补全（版本由清单钉住，可复现）
+  if [ "$with_frontend" = 1 ]; then
+    info "   从 Manifest Store 下载前端归档 ${key}${version:+ $version}"
+    ADD_DIST_TMP="$(mktemp)"
+    _archive_get "$read_token" "$source_url/dist" --max-time 600 --max-filesize 209715200 -o "$ADD_DIST_TMP" \
+      || die "前端归档下载失败。检查授权是否仍有效，以及 Manifest Store 是否保留了该归档。"
+    local actual; actual="$(openssl dgst -sha256 < "$ADD_DIST_TMP")"
+    [ "${actual##* }" = "$digest" ] || die "前端归档摘要与条目不符，未注册 App；请重试。"
+    dist="$ADD_DIST_TMP"
+  fi
+
+  # 带前端时两端来自同一份清单；只有本地候选版允许显式 --image 覆盖它。
   local ivar ref; ivar="$(printf '%s' "$key" | tr 'a-z-' 'A-Z_')_IMAGE"
   local image_base=""
   if [ -n "${REGISTRY:-}" ] && [ -n "${ONEBOX_PROJECT:-${PROJECT:-}}" ]; then
@@ -1366,7 +1485,7 @@ cmd_add() {
          ref="$image_base/$M_IMAGE" ;;
     esac
   fi
-  ref="${ref:-$(_eff "$ivar")}"
+  if [ -z "$dist" ]; then ref="${ref:-$(_eff "$ivar")}"; fi
   [ -n "$ref" ] || die "清单里没有 deployDescriptor.image，也没给 --image；请指定 App 镜像。"
   info "② 镜像 ${ref}"
   if docker image inspect "$ref" >/dev/null 2>&1; then info "   本地已有，跳过拉取"
@@ -1435,6 +1554,7 @@ cmd_add() {
     m.deployDescriptor = { ...m.deployDescriptor, image: Bun.argv[1] };
     // 空 = 这个 App 不是交换发起方；写进去反而会让 register-app 白跑一次 wire。
     if (appSecret) m.exchangeInitiatorSecret = appSecret;
+    if (Bun.argv[2]) m.embedUrl = `/apps/${m.listingKey}/`;
     const routes = (cs) => JSON.stringify((cs ?? []).filter((c) => c.http).map((c) => [c.name, c.http.port]).sort());
     const current = new Map((appliedRaw ? JSON.parse(appliedRaw) : []).filter((c) => c.http).map((c) => [c.name, c.http.port]));
     // 新清单可能把旧 HTTP 口改作同组件的固定口；暂存版只为保留旧路由，不登记该固定口（容器仍按完整清单生成）。
@@ -1446,12 +1566,16 @@ cmd_add() {
     const first = components && routes(components) !== routes(m.deployDescriptor.components) ? { ...m, deployDescriptor: { ...m.deployDescriptor, components } } : null;
     console.log(JSON.stringify(first ?? m));
     console.log(first ? JSON.stringify(m) : "");
-  ' "$ref")" || die "注入 dev 密钥失败。"
+  ' "$ref" "$dist")" || die "注入 dev 密钥失败。"
   local nl=$'\n'
   reg_now="${manifests%%"$nl"*}"
   [[ "$manifests" != *"$nl"* ]] || reg_after="${manifests#*"$nl"}"
   _register_manifest "$key" "$reg_now" || die "注册失败 —— 看上面的报错。"
   _gateway_publish_note
+  if [ -n "$dist" ]; then
+    info "   安装本地前端 /apps/${key}/"
+    _add_frontend "$key" "$dist" || die "前端安装失败，请按上面的错误修正后用原参数重试。"
+  fi
 
   info "⑤ 建库 xgent-${key}"
   dc up -d postgres >/dev/null 2>&1 || true
@@ -1626,10 +1750,14 @@ cmd_add() {
 
   [ -n "${ADD_QUIET:-}" ] && return 0
   echo
-  info "还差最后一步（浏览器里点一下）：rockie@xgent.ai 登控制台 → 租户 → 可用应用 → 勾上「${key}」保存。"
-  _note "service 型 App 的勾选【就是】安装；不装的话跨应用交换拿不到它的 scope。"
-  # wireInitiatorSecret 只能写【已安装】的 apps 行 —— 先勾选安装、再重跑一次 add 才落得下去。
-  [ -n "$M_XTARGETS" ] && _note "它声明了 exchangeTargets（${M_XTARGETS}）—— 勾选安装【之后】再跑一次 ${0} add ${key}，那把 App Secret 才写得进已安装的行（幂等，不会重复建东西）。"
+  if [ "$M_TYPE" = service ]; then
+    info "在同一个测试租户的「可用应用」勾选「${key}」并保存，即为安装。"
+  else
+    info "在同一个测试租户的应用市场安装「${key}」；看不到卡片时先在「可用应用」授予。"
+    [ -z "$dist" ] || _note "安装后从应用中心打开，前端地址：/apps/${key}/"
+  fi
+  # wireInitiatorSecret 只能写已安装的 apps 行。
+  [ -z "$M_XTARGETS" ] || _note "它声明了 exchangeTargets（${M_XTARGETS}）—— 安装第一个租户后用原参数重跑 add，补布 App Secret。"
   echo
   info "然后在【你自己】的 manifest 里两处一起加，再 ${0} up："
   printf '    "scopes":          […, "%s.read", …]\n' "$(printf '%s' "$key" | tr '-' '_')"

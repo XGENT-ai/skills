@@ -19,6 +19,8 @@ description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、i
 | 业务模板、字典、流程等应用业务设置 | App 内设置页，由 ACL 授权 |
 | 用户偏好 | 按用户保存，不写全平台环境变量 |
 
+**PostgreSQL 实例由目标品牌的平台管理员分配。** App 只需一个 PostgreSQL 库时，在 `requiredEnv` 声明镜像读取的 `<PREFIX>_DATABASE_URL`，不在 `requiredServices` 点名实例。首次供给时管理员在发布审核中确认本品牌默认档案或另选；清单示例与旧声明撤回见[交付与环境供给](references/external-delivery.md#postgresql实例由平台分配)。
+
 业务参数先给代码默认值；确需部署时覆盖才列 `requiredEnv`，并写 `requiredEnvNotes`。可从 SDK/门户基址推导的身份、语言、主题与服务地址不另设人工配置。配额/套餐走平台治理。
 
 **配置归属与呈现方式分开选择**：`adminPages.platform` / `.tenant` 均支持 `{ label, path, scopes, schema }`，micro/service 使用同一个门户表单；`tenantConfig.schema` 也支持两种类型。复杂页面可继续声明 `{ route, label }`，此模式才要求 micro + embed。平台值存全局并校验平台身份，租户值按租户隔离。完整合同和运行件升级要求见下文参考。
@@ -65,6 +67,6 @@ description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、i
 - **micro App 自带完整导航**：`navItems` 只是交给租户管理员挑选、提升到门户左侧导航的快捷方式候选，安装后默认全部关闭，很多租户不会开启。用户常从应用中心或启动器进入 App 首页，此时 `init.route` 为空。因此每个用户页面都要能从 App 自己的侧栏、顶栏或页内链接到达，不能用 navItems 代替菜单，否则页面会没有入口。详见 [微应用开发](references/micro-app.md#设计红线平台一致性)。
 - `@xgent/*` 从平台私有 npm 安装，不 vendor、不以 file/link/tar 顶替；安装步骤读 `xgent-app-release` 的 `references/private-npm.md`。缺凭证时获取开发者配置，不能改写 SDK 来绕过安装。
 - `/health` 按 [健康契约](references/health-contract.md) 验证平铺/信封与依赖故障。业务接口使用门户响应信封，数据不存在不返回路由 404。
-- 独立 App 本地联调复用 `portal-dev-setup` 的共享 onebox；仓内开发遵守 `bun run dev:all`。不要混连两套环境。
+- 独立 App 本地联调复用 `portal-dev-setup` 的共享 onebox；仓内开发用 `bun run dev:all`，不要混连。**更新一盒不是重置**：原地升级，保留数据卷、租户身份、配置和密钥；已有 LLM 渠道要在原租户验证仍可调用。不能保留时先停下说明备份或迁移方案，未经明确同意不清数据。见[一盒升级](references/registration-and-onebox.md#4-一盒联调流程)。
 - 验收跟随本次改动：后端验证真实授权、租户隔离与业务结果；UI 从门户宿主进入真实浏览器验证主路径和关键边界；配置保存后读回并核对实际执行，不能只证明表单能显示。
 - 发布操作使用 `xgent-app-release`，按本次 proposal 的审批、部署及网关证据判断交付；源码具备能力不等于目标门户已发布或启用。说明未验证项，不把未运行的检查写成通过。

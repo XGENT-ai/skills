@@ -26,8 +26,7 @@
 目前均**未发布**；完整证据状态见 `portal-dev-setup` §6，不能默认当前 `latest` 已支持。
 首次联调用 `portal-dev-setup` 的 `onebox.sh init` → `up`；已有一盒换版本用
 `upgrade [--image <ref>]` → `up`；沿用 latest 先 `pull` 更新缓存，已加载的本地新镜像可离线升级。
-不使用 `init --force` 代替升级。升级保留配置、generated/、backup/、
-端口与卷；`up` 仅在门户库为空时播种，已有门户数据和 App 自己的库保持。自带对象存储为 RustFS，保留 `MINIO_*`
+存量一盒只用已确认会跳过已有数据播种的宿主脚本；不要用 `init --force` 代替升级。复用原目录、配置、端口与卷，包括 LLM 网关库和原渠道加密密钥。自带对象存储为 RustFS，保留 `MINIO_*`
 配置与 `minio:9000` 网络别名；控制台路径为 `/rustfs/console/`。存量对象由切换脚本复制、核对后才切换，
 切换后有新写入时不能直接回旧卷，细节见 [registration-and-onebox.md](registration-and-onebox.md)。
 
@@ -149,16 +148,22 @@ manifest 的 `requiredEnv`**（改名走 `renamedFrom`），并把「本版新�
 这条约定针对门户内的 App 服务；第三方 API 等无法从门户基址推导的地址仍按需声明。
 发布操作见 `xgent-app-release` skill「调用门户内的其他 App：从 `PORTAL_BASE_URL` 派生地址」。
 
-**服务怎么绑到键**：键名按约定命名（`<PREFIX>_DATABASE_URL` / `REDIS_CONN_STRING`），再声明要哪条服务 ——
+### PostgreSQL：实例由平台分配
 
-```jsonc
-"requiredServices": [{ "kind": "postgres", "name": "main" }]
+App 需要一个 PostgreSQL 库时，用连接串键名表达需求，不需要知道目标品牌有哪些实例。例如 `order-worker` 的清单片段：
+
+```json
+{ "requiredEnv": ["ORDER_WORKER_DATABASE_URL"] }
 ```
 
-⚠️ `requiredServices` 的每一条**只收 `name` / `kind` / `note`**，多一个字段整份清单直接拒收。
-只写 `requiredEnv` 的约定名也认（用该类型的缺省服务）。**键名不按约定来（`ZO_META_POSTGRES_DSN`
-这种上游定死的名字）也能发**，只是平台管理员要在审批屏上逐个点一下「从平台服务取值」，
-每次发版多等一轮。收交付物时把这一条当作可读性问题看：不是错，是白等。
+- **开发者**：镜像读取此键，不提交连接串，也不在 `requiredServices` 写 `postgres:main` 或 `postgres:apps`。它们是环境里的名字，不是清单约定。当前 `requiredServices` 条目必须有 `name`，不要改成只写 `{"kind":"postgres"}`。
+- **平台管理员**：首次供给时，在「发布审核」找到该键，确认本品牌的默认 PostgreSQL 档案，或在「从平台服务取值」选择可从 App 落点连接的 PostgreSQL 档案并执行取值。没有可用档案先在本品牌配置，不让 App 为每个品牌改清单。平台供给连接串，后续发布复用。
+- **固定键名的镜像**：若镜像只能读取 `ZO_META_POSTGRES_DSN` 这类带 `POSTGRES` 的键，就在 `requiredEnv` 列真实键名，由审批人在该键上选择 PostgreSQL 档案。
+- **从旧清单迁移**：若旧版已点名实例，新提案保留实际消费的连接串键，并显式提交去掉该 PostgreSQL 条目后的 `requiredServices` 数组，仅剩这一项时写 `[]`；省略字段会沿用已生效的声明。撤回名字不会迁移数据或改绑已有库。
+
+### 其他服务
+
+**Redis** 的约定键是 `REDIS_CONN_STRING`；只声明此 `requiredEnv` 键时使用该类型的默认档案。
 
 **Kafka**：声明 `requiredServices: [{"kind":"kafka","name":"main"}]`，并在 `requiredEnv` 列出
 `<PREFIX>_KAFKA_BROKERS` / `_KAFKA_USERNAME` / `_KAFKA_PASSWORD` / `_KAFKA_SASL_MECHANISM` /
@@ -192,7 +197,7 @@ manifest 还有两节**同形的审批前置闸**（与 `requiredEnv` 同一挂�
 - `deployRequirements`（`{ region?, size?, gpu?, network? }`）—— 这个 App 的后端需要什么样的
   机器。批准那一刻按本环境的资源池逐维匹配，不满足就拒绝生效；通过时把落点固定到命中的
   那台。**需要 `deployDescriptor`**，且只收**名字与档位** —— 网段 / IP / URL 提交即拒。
-- `requiredServices`（`[{ name, kind, note? }]`）—— 运行需要哪些外部服务。批准时比对
+- `requiredServices` —— 显式声明的具名服务（普通 PostgreSQL 库按上文只声明连接串键）。批准时按 `(kind, name)` 比对
   本环境**已登记**的「已具备服务」（控制台 › 平台设置 › App 清单目录），未登记或缺条目就
   拒绝生效。登记表描述已有服务；支持自动供给的类型还会按所选档案为 App 建资源与注入约定键。
 

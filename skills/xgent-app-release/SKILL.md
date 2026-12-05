@@ -109,6 +109,17 @@ metricKey 会被上报接口拒收并计入 `rejected`。要声明「部署我�
 
 详见 [references/publish-api.md](references/publish-api.md) §0。
 
+### 先让其他 App 在一盒联调（不发布）
+
+使用支持 `stage` 的 release-cli（≥0.7.1）。CI 构建前端并留存原始 `.tgz`，把同一构建的后端镜像推到调试仓。`MANIFEST_STORE` 配置制品所在门户，`MANIFEST_STORE_TOKEN` 由该门户为本 App 签发；别把生产提案当成联调包来源。
+
+```bash
+bunx @xgent/release-cli stage --manifest deploy/portal/app.manifest.json \
+  --dist "$DIST_ARCHIVE" --version "$VER" --image "$DEV_IMAGE"
+```
+
+这条命令只把指定版本的净化清单与前端归档投到 Manifest Store，不进入发布提案。将 App key 和版本号给联调方；对方在同一门户的「开发者应用」申请，由平台管理员批准后，按 `portal-dev-setup` §2.1 下载凭证并装进一盒。镜像权限照旧；同版本不能覆盖，改内容需用新版本。
+
 ### 顺带投一份到清单目录（可选）
 
 配了 `MANIFEST_STORE` 之后，一次 `publish` 会打**两个不同的端点**：

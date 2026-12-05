@@ -19,7 +19,7 @@
   声明本 App 的身份空间范围；不创建托管 profile/client、不授额度，也不是成员的 publicClient。
   顾客/学生认证与生命周期按 [终端用户接入](end-users.md) 配置；endusers.* 等服务权限经特权审批申请。
 - 服务态与计量：`usageReporter`（true ⇒ SA 得 `client_credentials` + `usage.report`）、`serviceScopes`（服务态 scope；SERVICE_ONLY **永拒**）、`privilegedServiceScopes`（SERVICE_ONLY 的**申请**：`[{scope, reason}]`，reason 必填，最高治理档、审批逐条确认后授予）、`usageMetrics`（用量指标声明：key 前缀必须=listingKey、金额单位不开放；治理档，批准后 ingest 才认这些 key）
-- 部署/运维：`requiredEnvNotes`（`{ 键名: 说明 }`，给 `requiredEnv` 里需要解释的键写一句给审批人看的话，≤200 字；纯展示、自动档）、`requiredEnv`（部署所需 env 的**键名**清单，值永远由平台配；元素可写 `{ key, renamedFrom }` 表达改名，或加 `generate` 声明独立密钥规格，见 §3.1。键名、改名或生成规格一变提案转入「发布审核」，且**批准前门户会核对实际来源，缺键拒绝生效**（`REQUIRED_ENV_MISSING`，提案留 pending））、`deployDescriptor`（`image` 归自动档、`hostPort` 归平台不算变更，**其余一切属治理档**）、`deployRequirements`（后端要跑在**什么样的机器**上：`{region?, size?, gpu?, network?}`，只写**名字与档位**，网段/IP/URL 提交即拒；批准时按目标环境**当时**的资源池逐维匹配，不满足则拒绝生效、提案留待审，通过则把首次落点固定住；需要 `deployDescriptor`）、`requiredServices`（运行所需的**外部服务** `[{name, kind, note?}]`，身份是 `(kind, name)` 二元组；批准时比对本环境**已登记**的「已具备服务」，未登记或缺条目则拒绝生效 —— 登记表核对已有服务；支持自动供给的类型按选定档案建资源并注入约定键，不收 `envKey`）
+- 部署/运维：`requiredEnvNotes`（`{ 键名: 说明 }`，给 `requiredEnv` 里需要解释的键写一句给审批人看的话，≤200 字；纯展示、自动档）、`requiredEnv`（部署所需 env 的**键名**清单，值永远由平台配；元素可写 `{ key, renamedFrom }` 表达改名，或加 `generate` 声明独立密钥规格，见 §3.1。键名、改名或生成规格一变提案转入「发布审核」，且**批准前门户会核对实际来源，缺键拒绝生效**（`REQUIRED_ENV_MISSING`，提案留 pending））、`deployDescriptor`（`image` 归自动档、`hostPort` 归平台不算变更，**其余一切属治理档**）、`deployRequirements`（后端要跑在**什么样的机器**上：`{region?, size?, gpu?, network?}`，只写**名字与档位**，网段/IP/URL 提交即拒；批准时按目标环境**当时**的资源池逐维匹配，不满足则拒绝生效、提案留待审，通过则把首次落点固定住；需要 `deployDescriptor`）、`requiredServices`（具名服务按 `(kind, name)` 核对本环境登记）。只需一个 PostgreSQL 库时，在 `requiredEnv` 声明 `<PREFIX>_DATABASE_URL`，不点名品牌实例；审批选档案和旧清单迁移见[交付与环境供给](external-delivery.md#postgresql实例由平台分配)。
 
 ⚠️ **`deployDescriptor.hostPort`（宿主机发布口）不归 App 定**：它是部署环境相关的事实——同一份 manifest 会发到一盒与好几套生产门户，各自端口地貌不同，而 App 团队看不见目标机器上谁占了什么。规则三句话：**首次注册**当建议值采纳（撞了自动退让到平台端口池 20000–20999，**不会因此拒掉注册**）；**listing 已存在则一律忽略**（那个口是在跑的容器发布出来的口，网关按部署记录路由到它）；发布响应的 `warnings` 会说明实际是哪个口。App 只管 `port`（容器内监听口，约定 8080）。
 **例外**：`extraPorts[].host` **不参与退让**，撞了硬拒——那些是对外契约口（worker 节点连的就是那个数字），静默挪走等于把它们全断掉，且门户侧一条都测不到。
@@ -181,8 +181,9 @@ descriptor 旧名按同值改名。带 `generate` + `renamedFrom` 时，可读 e
 Apple Silicon），生产门户走另一条链。无 registry 访问时则要离线 `docker save` tar，`docker load` 即可
 （那条路上镜像的本地 tag 可能叫 `ai-portal-one-box:local` / `xgent-ai-portal-proxy:local`）。
 
-镜像升级不会更新宿主脚本。先从公开渠道更新 `portal-dev-setup`，核对实际安装的脚本摘要，
-再更新匹配镜像；已有一盒不要重跑 `init --force` 来升级：
+已有一盒在原目录操作；跨仓联调先将 `XGENT_ONEBOX_HOME` 指向现有一盒目录。若已配置可用的 LLM 渠道，升级前记下原租户、渠道和模型（不记录凭据）。涉及数据库或存储迁移时，先备份原 `compose.env`、门户库、网关库及受影响的持久数据。
+
+镜像升级不会更新宿主脚本。先更新 `portal-dev-setup`，确认实际调用的 `onebox.sh up` **只在确认空库时播种**；无法确认就不要运行旧 `up`。再更新匹配镜像：
 
 ```bash
 npx skills add XGENT-ai/skills
@@ -199,10 +200,11 @@ shasum -a 256 "$S"
 按发布说明逐项核对，不能从现有样例 tag 或 `latest` 推断支持。新脚本配旧镜像时，
 `register-app` 拒收未知字段，`add` 按「注册失败」中止；只更新镜像不会补齐旧宿主脚本的生成能力。
 
-初始化是 `init` → `up`；升级是 `upgrade` → `up`；主动删数据重置才是 `dc down -v` → `init --force` → `up`。
+首次初始化才用 `init` → `up`。更新默认保留原数据，不用 `dc down -v`、`init --force`、空卷或重种来排障；无法保留时先说明影响及备份/迁移方案，只有用户明确同意丢弃相应数据才按 `portal-dev-setup` §6 重置。
 升级保留 `compose.env`、`generated/`、`backup/`、端口、密钥和卷，只追加变更的镜像/版本行，
 不重生成配置。两个目标镜像都已缓存时支持离线升级；沿用 latest 先 `pull`，再 `upgrade` → `up`。
-`up` 仅在门户库为空时播种；已有的租户、用户、清单、安装保持，不会重种 App 自己的数据库。
+已有租户和安装不重种，UUID 保持不变。新版增加的预设不会靠重跑种子补齐；确有缺项时，只用对应的注册、安装或基线入口补缺，不覆盖已有值。
+**验证渠道而非只看 `/health`**：升级后回原租户，用同一渠道和模型做一次最小调用，确认实际命中原渠道。渠道消失先核对租户 UUID 和原网关库 `xgent-llm-gateway` 的卷；渠道在但凭据不可用，核对是否沿用了原生效的 `LLM_GATEWAY_SECRET_ENC_KEY`（未显式设置时保留原回退配置）。不打印密钥、不重新录入来掩盖数据丢失。
 数据库启动前按现有 PG_VERSION 保留大版本和挂载布局；未知/冲突布局拒绝启动，不能用删卷来解决。
 门户升级不执行 PostgreSQL 大版本迁移，后者需要单独备份与维护窗口。
 
@@ -270,7 +272,7 @@ shasum -a 256 "$S"
 
 ```bash
 # 0) docker login <registry> && docker pull 上面两个 tag（或 docker load tar）+ 你的镜像
-# 1) env 三层：基础模板 + 一盒增量 + 本套件增量（init 已拼好并追加本机覆盖块）
+# 1) 仅首次初始化拼装三层 env；存量一盒复用原 compose.env 和密钥，不执行以下拼装：
 #      cat compose.env.example onebox/compose.env.onebox.example \
 #          app-devkit/compose.env.app.example > compose.env       # ★ 一盒增量必需
 #      填 XGENT_IMAGE / XGENT_PROXY_IMAGE / APP_KEY / APP_IMAGE /(micro)APP_FRONTEND_DIST
@@ -281,7 +283,7 @@ shasum -a 256 "$S"
 #    种子要替 deploy-controller 跑各 App 的逐租户基线）:
 #      run --rm portal-api bun run db:migrate
 #      run --rm portal-api bun run db:files:migrate   # 同理 db:llm-gateway / db:git / db:org
-#      run --rm portal-api bun run db:seed:onebox     # ★ 不是 db:seed
+#      仅已确认的首次空库：run --rm portal-api bun run db:seed:onebox；存量跳过
 # 4) 注册:        run --rm -v "<放 manifest 的目录的绝对路径>:/devkit:ro" \
 #                   portal-api bun run register-app /devkit/<你的>.manifest.json
 # 5) 起门户三件套 + 你的后端（网络别名 <key>-server:8080）:
@@ -296,8 +298,7 @@ shasum -a 256 "$S"
 #    每租户 bootstrap（若你的表 FK 自己的 tenants）：门户目前没有钩子，本地手动建行
 ```
 
-⚠️ **第 3 步必须是 `db:seed:onebox`**：`db:seed` 会串起十几个 App 的种子链（qbank/lms/exam/task/…），
-而它们的 workspace 不在一盒镜像里 —— **必失败**。`db:seed:onebox` 只种 `XGENT_APP_CATALOG` 里的 App（默认四个基础 App 加 `observability`、`user-center`）。
+第 3 步中，迁移适用于升级；播种只适用于确认的首次空库，使用 `db:seed:onebox` 而非全仓 `db:seed`。不能确认空库就停止，不用种子试探或补配置。
 
 ⚠️ **`/svc/<key>` 由一盒的 `gateway-publisher` 发布**：注册后数秒内生成新一代路由，指向 `<key>-server:<deployDescriptor.port>`；清单不带 `deployDescriptor` 就不会出路由。不需要也不能手工 reload 反代。
 
@@ -432,7 +433,7 @@ curl -X POST http://localhost/svc/<key>/v1/...   # 缺/错 token → 401/403（�
 | register-app 报 scope `VALIDATION_FAILED` | 声明了别人的 scope 但没列进 `exchangeTargets` |
 | 发起交换 401 | `exchangeInitiatorSecret` 未写进已安装实例（先安装再重跑 register-app）或 secret 漂移 |
 | 受门路由 503 | 门户三变量（自省地址/SA id/secret）配置不全 |
-| `db:seed`/`bun --filter @xgent/<别的 App>` 报 `no packages matched the filter` | **刻意的**：一盒只带四个基础 App，其余 workspace 已删。seed 用 `db:seed:onebox`（§4.3） |
+| `db:seed`/`bun --filter @xgent/<别的 App>` 报 `no packages matched the filter` | **刻意的**：一盒只带四个基础 App，其余 workspace 已删。仅首次空库用 `db:seed:onebox`，升级不播种（§4.3） |
 | 读写文件 502 / 503 | 502：`files` 后端没起（`--profile app-files` + `db:files:migrate`）；503 多半是 `FILES_SA_CLIENT_SECRET` 与种子里的 SA secret 不等值（自省回 `SECRET_INVALID`） |
 | `git` 连 Gitea/GitHub 报 `HOST_NOT_ALLOWED` | `GIT_ALLOWED_HOSTS` 非空时只放行名单内主机，把目标 hostname 补进去或留空；留空时只有 `NODE_ENV=production` 才拒环回与私网，一盒 `init` 写的是 `development`。连本机 Gitea 用 `host.docker.internal`，容器里的 `localhost` 是容器自己 |
 | 视频海报/网格缩略图不出 | 一盒没装 ffmpeg，`PREVIEW_MEDIA_CONVERTER_URL` 应留空（§4.1）；其余预览不受影响 |
