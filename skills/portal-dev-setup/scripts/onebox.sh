@@ -13,8 +13,8 @@
 #   onebox.sh doctor           ★ 体检：把排查表里能自动判的都判一遍，每条给一行可直接粘的修法。
 #                              跑不通先跑它，别翻文档。
 #   onebox.sh add <key>        ★ 取清单、注册、建库、起依赖 App 后端。
-#   onebox.sh add <key> --version <版本> --access-file <凭证.json>
-#                              从 Manifest Store 取该联调版本的清单和前端，再启动配套后端。
+#   onebox.sh add <key> --access-file <凭证.json> [--version <已投递的联调版本>]
+#                              用该 App 的联调凭证取已生效清单和前端；指定版本则取 stage 投递的联调产物。
 #   onebox.sh add <key> --with-frontend [--from <主平台>]
 #                              已生效版本从生产同步源取清单和前端归档。
 #   onebox.sh add <key> --manifest <文件> --dist <tgz> [--image <ref>]
@@ -243,7 +243,7 @@ _eff() { # _eff KEY [default]
 
 load_env() {
   APP_KEY="$(_eff APP_KEY)"; APP_IMAGE="$(_eff APP_IMAGE)"; APP_FRONTEND_DIST="$(_eff APP_FRONTEND_DIST)"
-  CATALOG="$(_eff XGENT_APP_CATALOG files,llm-gateway,git,org,observability,user-center)"
+  CATALOG="$(_eff XGENT_APP_CATALOG files,llm-gateway,org,observability,user-center)"
   HTTP_PORT="$(_eff HTTP_PORT 80)"; COMPOSE_PROJECT="$(_eff COMPOSE_PROJECT_NAME xgent)"
   BASE_URL="http://localhost"; [ "$HTTP_PORT" = "80" ] || BASE_URL="http://localhost:$HTTP_PORT"
 }
@@ -1135,7 +1135,7 @@ cmd_up() {
   #    逐租户基线（org 的预置档案字段就是这么来的），表还没建就只能眼看着它失败。
   local k
   for k in ${CATALOG//,/ }; do
-    case "$k" in files|llm-gateway|git|org) dc run --rm portal-api bun run "db:$k:migrate" || warn "db:$k:migrate 失败，继续";; esac
+    case "$k" in files|llm-gateway|org) dc run --rm portal-api bun run "db:$k:migrate" || warn "db:$k:migrate 失败，继续";; esac
   done
   info "②b 你自己的库 xgent-${APP_KEY}"
   _ensure_db "xgent-${APP_KEY}"
@@ -1315,8 +1315,8 @@ cmd_add() {
   done
   [[ "$key" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "用法：${0} add <listingKey>；运行 $0 --help 查看前端安装选项。"
   if [ -n "$version$access_file" ]; then
-    [[ "$version" =~ ^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,79}$ ]] && [ -f "$access_file" ] && [ -r "$access_file" ] \
-      || die "安装联调版本需要有效的 --version 和开发者应用下载的 --access-file。"
+    [ -f "$access_file" ] && [ -r "$access_file" ] || die "需要开发者应用下载的 --access-file。"
+    [[ -z "$version" || "$version" =~ ^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,79}$ ]] || die "无效的 --version。"
     [ -z "$ADD_FROM" ] || die "联调凭证指定签发门户地址，不能与 --from 混用。"
     with_frontend=1
   fi
@@ -1347,7 +1347,7 @@ cmd_add() {
   info "① 取清单"
   local mj entry release digest="" source_url="" read_token="" access
   if [ "$with_frontend" = 1 ]; then
-    if [ -n "$version" ]; then
+    if [ -n "$access_file" ]; then
       access="$(dc exec -T portal-api bun -e '
         const { listingKey, token, store } = await Bun.stdin.json();
         if (listingKey !== process.argv[1] || typeof token !== "string" || !/^xdep_[A-Za-z0-9_-]+$/.test(token)) process.exit(1);
@@ -1356,11 +1356,15 @@ cmd_add() {
         console.log(url.origin);
         console.log(token);
       ' -- "$key" < "$access_file")" || die "联调凭证不可用或不属于 ${key}；请从该 Manifest Store 的开发者应用下载。"
-      source_url="${access%%$'\n'*}/api/market/catalog/${key}/integration/${version}"
+      ADD_FROM="${access%%$'\n'*}"
       read_token="${access#*$'\n'}"
     else
       read_token="${MANIFEST_STORE_READ_TOKEN:-}"
       [ -n "$ADD_FROM" ] && [ -n "$read_token" ] || die "已生效版同步需要主平台地址和 MANIFEST_STORE_READ_TOKEN（xcat_…）。"
+    fi
+    if [ -n "$version" ]; then
+      source_url="${ADD_FROM%/}/api/market/catalog/${key}/integration/${version}"
+    else
       source_url="${ADD_FROM%/}/api/federation/apps/${key}"
     fi
     entry="$(_archive_get "$read_token" "$source_url" --max-time 20)" \
@@ -1368,7 +1372,8 @@ cmd_add() {
     release="$(printf '%s' "$entry" | dc exec -T portal-api bun -e '
       const r = await Bun.stdin.json();
       const [key, version] = process.argv.slice(1);
-      if (r?.ok !== true || !r.data) throw new Error("Manifest Store 没有该版本；请确认 App 团队已投递制品。");
+      if (r?.ok !== true) throw new Error(r?.error?.message ?? "读取 Manifest Store 条目失败。");
+      if (!r.data) throw new Error(version ? "未找到该联调版本，请确认 App 团队已投递制品。" : "同步源中没有该 App 的已生效版本。");
       const { manifest, syncable, distDigest, reason } = r.data;
       if (!manifest || manifest.listingKey !== key || (version && (r.data.version !== version || manifest.version !== version))) {
         throw new Error("取回的清单与所选 App 或版本不符。");
@@ -1869,7 +1874,7 @@ cmd_doctor() {
   echo "⑤ 目录 vs 容器"
   for k in ${CATALOG//,/ }; do
     _is_portal_hosted "$k" && continue
-    case "$k" in files|llm-gateway|git|org) continue;; esac
+    case "$k" in files|llm-gateway|org) continue;; esac
     if _svc_running "${k}-server"; then _ok "$k 的容器在跑"
     else _bad "$k 在 XGENT_APP_CATALOG 里但容器没起" "$0 add ${k}（清单已注册的话它只会补建库+起容器）"; fi
   done

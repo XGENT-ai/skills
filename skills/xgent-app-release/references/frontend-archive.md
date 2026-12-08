@@ -45,8 +45,14 @@ bunx @xgent/release-cli publish --version "$VER" --dist "$DIST_ARCHIVE" \
 
 ## 可同步性单独验收
 
-主平台的同步源需要部署级 xcat_ 读取权限，App 发布用的 xrel_ 无此权限。
-已有权限时只读检查；没有权限时由平台管理员核验，明确记录未验证，不自行签发令牌或改平台设置。
+读取单个 App 的生效版可用主平台开发者应用签发的 `xdep_` 凭证，目标 key 必须与获批申请相同。
+需要安装时，在已启动的一盒上运行 `onebox.sh add <key> --access-file <凭证.json>`。脚本从文件的 `store` 取回清单和前端包，核对摘要后安装。
+已有部署级 `xcat_` 也可读取同步源及其列表。发布用的 `xrel_` 无同步读取权限。
+
+若目标是 CI 用 `release-cli stage` 投递的指定联调版，在上述命令加 `--version <版本>`；
+脚本用 `xdep_` 读取 `GET /api/market/catalog/:key/integration/:version` 和同路径下的 `/dist`。
+
+仅验收生效版时，使用获批凭证按以下步骤只读检查。缺少权限时由平台管理员核验。
 
 1. 查询 `GET /api/federation/apps/:key`，要求 Envelope.ok 为 true、data 非 null、
    syncable 为 true、version 与本次已生效版一致；带前端应用的 distDigest 必须非空且等于上传包摘要。

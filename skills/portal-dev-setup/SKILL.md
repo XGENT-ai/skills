@@ -163,7 +163,7 @@ micro 型再加 `APP_FRONTEND_DIST`（前端 dist 的**绝对路径**，目录�
 | --- | --- |
 | `onebox.sh up` | **按顺序把整套铺起来**（迁移→仅空库播种→注册→起栈），已有门户数据不重种，跑完自动体检 |
 | `onebox.sh doctor` | **体检**：排查表里能自动判的都判一遍，每条给一行可直接粘的修法。**跑不通先跑它** |
-| `onebox.sh add <key>` | 按清单拉镜像、注册、建库、生成 Compose、启动后端。`--version … --access-file …` 从 Manifest Store 取指定联调版本的清单和前端。目录里的清单型 App（如 observability）`up` 会自动走默认后端路径。清单带 `components` 时的值文件、服务名与路由见 `portal-external-app` 的 registration-and-onebox「用 `add` 部署带组件的 App」 |
+| `onebox.sh add <key>` | 按清单拉镜像、注册、建库、生成 Compose、启动后端。`--access-file …` 取获批 App 的生效版清单和前端，加 `--version …` 取已投递的联调版。目录里的清单型 App（如 observability）`up` 会自动走默认后端路径。清单带 `components` 时的值文件、服务名与路由见 `portal-external-app` 的 registration-and-onebox「用 `add` 部署带组件的 App」 |
 | `onebox.sh status` | 生效 env + 容器状态 + 宿主侧健康探测 |
 | `onebox.sh env` | 只看生效 env 与配置告警 |
 | `onebox.sh smoke` | 只跑健康探测 |
@@ -189,9 +189,9 @@ S="$SKILL_DIR/scripts/onebox.sh"
 #    不手工 dc up rustfs；旧资产会在启动前拒绝并提示先 upgrade。
 #    以下是 up 成功后单独重跑某一步的示例。
 
-# 2) 门户库 + 四个基础服务各自的库（它们的 xgent-* 库由 postgres 首次初始化时建好）
+# 2) 门户库 + 三个基础服务各自的库（它们的 xgent-* 库由 postgres 首次初始化时建好）
 "$S" dc run --rm portal-api bun run db:migrate
-for k in files llm-gateway git org; do "$S" dc run --rm portal-api bun run db:$k:migrate; done
+for k in files llm-gateway org; do "$S" dc run --rm portal-api bun run db:$k:migrate; done
 
 # 3) up 仅在确认门户核心表为空时播种；已有数据不执行 db:seed:onebox。
 #    该种子本身会 truncate cascade，不能作为升级或修复命令手动补跑。
@@ -228,11 +228,11 @@ for k in files llm-gateway git org; do "$S" dc run --rm portal-api bun run db:$k
 - **要做跨应用交换的，`register-app` 得跑两次。** 发起方 App Secret 绑在**已安装实例**上，所以是
   `register-app` → 在应用市场里装上你的 App → **再跑一次 `register-app`**（幂等）。漏了的症状是交换在发起方 401。
 
-一盒里带四个基础服务：`files`（文件管理）· `llm-gateway`（大模型网关）· `git`（Git 服务）·
+一盒里带三个基础服务：`files`（文件管理）· `llm-gateway`（大模型网关）·
 `org`（组织架构：部门/岗位/任职/汇报线），外加一个**平台基础服务应用** `observability`（日志与监控）。
 默认目录还含 `user-center`（终端身份 owner，由 portal-api 托管、无独立进程），种子给演示租户的套餐配
 `portal.end_users` 额度 100，顾客/学生这类终端身份的联调直接可用。
-你的 App 要用前四个的数据，就在 manifest 里声明 `exchangeTargets` 走令牌交换；
+你的 App 要用前三个的数据，就在 manifest 里声明 `exchangeTargets` 走令牌交换；
 组织架构另有一条**服务态**只读面（`org.read`，不走用户态交换、也不需要 consent）：
 `/svc/org/api/v1/query/superiors`（批量查直属上级，上限 200）与 `/svc/org/api/v1/query/capabilities`
 （`{ superior: boolean }` —— 本租户有没有汇报数据）；`/svc/org/api/v1/query/users/{userId}/assignments`
@@ -356,6 +356,9 @@ release-cli 在一盒里是**通的**（`/api/market/release/*` 就在 portal-ap
 # 只调 API：从清单目录取清单，按清单拉起后端，不安装前端
 "$S" add "$DEP_KEY"
 
+# 用开发者应用下载的凭证取依赖 App 的当前生效版
+"$S" add "$DEP_KEY" --access-file "$DEP_ACCESS_FILE"
+
 # 取其他 App 的联调版：只需要目标 App、版本号和获批凭证，不需要拿源码或手工下载包
 "$S" add "$DEP_KEY" --version "$DEP_VERSION" --access-file "$DEP_ACCESS_FILE"
 
@@ -365,8 +368,8 @@ release-cli 在一盒里是**通的**（`/api/market/release/*` 就在 portal-ap
 
 `DEP_KEY` 是依赖 App 的 `listingKey`。前端选项仅用于带后端的 `micro` App；`service` 型省略。主调试 App 继续用 `APP_FRONTEND_DIST`，不要用 `add` 覆盖其挂载。
 
-- **其他 App 的联调版**：提供方 CI 用 `@xgent/release-cli stage` 把指定版本的 manifest 和前端包投到 Manifest Store，无需提案或发布审批。联调方登录**该 Manifest Store 所在门户**，在「开发者应用」申请目标 App 的联调制品读取权。平台管理员批准后下载凭证 JSON（`chmod 600`、将 `*-onebox-access.json` 加入当前仓库的 `.gitignore`），上面的命令按凭证内的门户地址和版本取回配套清单、前端包，并校验归档摘要。授权只管清单和包；镜像仍按清单用现有 `xgent-dev` 凭证拉取。旧的 `xcat_` 不可读取联调制品。
-- **已生效版**：有同步权限时，`--with-frontend` 使用 `MANIFEST_STORE_READ_TOKEN`（`xcat_…`）从 `MANIFEST_STORE` 的 `/api/federation/apps/<key>` 和其 `/dist` 取主平台生效版。`/api/market/catalog/<key>` 只有清单，不能拿它来配前端。不要把生产同步读令牌发给仅需联调授权的开发者。
+- **其他 App 的联调版**：提供方 CI 用 `@xgent/release-cli stage` 把指定版本的 manifest 和前端包投到 Manifest Store，无需提案或发布审批。联调方登录**该 Manifest Store 所在门户**，在「开发者应用」申请目标 App 的联调制品读取权。平台管理员批准后下载凭证 JSON（`chmod 600`、将 `*-onebox-access.json` 加入当前仓库的 `.gitignore`），指定 `--version` 的命令按凭证内的门户地址和所选版本取回配套清单、前端包，并校验归档摘要。授权只管清单和包；镜像仍按清单用现有 `xgent-dev` 凭证拉取。旧的 `xcat_` 不可读取联调制品。
+- **已生效版**：`--access-file` 单独使用时，以文件中的门户地址与单 App 令牌（`xdep_`）读取 `/api/federation/apps/<key>` 及其 `/dist`，核对 SHA-256 后安装。已有部署级同步权限时，`--with-frontend` 使用 `MANIFEST_STORE_READ_TOKEN`（`xcat_…`）和 `MANIFEST_STORE` 访问同一组接口。`/api/market/catalog/<key>` 只有清单，不能拿它来配前端。不要把生产同步读令牌发给仅需联调授权的开发者。
 - **只调自己构建的本地版本**：`--manifest <文件> --dist <tgz> [--image <ref>]` 可直接安装本机产物；它不是其他 App 的分发路径。三条含前端的路径都只对已启动的开发一盒开放；同 key 会替换本地版本和前端，换入可能迁移数据库的版本前须和共用者协调。
 
 前端包为 `.tgz` / `.tar.gz`，最大 200 MiB，部署在一盒同源的 `/apps/<key>/`，不需要手动上传、挂载或重建门户镜像。坏包会被拒收，不替换已有前端；修正后用原参数重试。
@@ -734,7 +737,7 @@ Kafka 数据也随升级保留。`KAFKA_CLUSTER_ID` 与 `kafka-data` 绑定，�
 
 ## 7. 一盒不是门户，别拿它当门户
 
-- 它只带上面四个基础服务，其余门户内置 App 的代码**不在镜像里**——
+- 它只带上面三个基础服务，其余门户内置 App 的代码**不在镜像里**——
   `bun --filter @xgent/<别的>-server …` 报 `no packages matched the filter` 是刻意的。
 - `bootstrap:prod` 与部署控制器**启动即拒**并打印原因；完整的 `db:seed`（十几个 App 的种子链）也必失败，
   一盒只能用 `db:seed:onebox`。
