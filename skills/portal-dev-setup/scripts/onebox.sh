@@ -1198,7 +1198,9 @@ _ensure_bucket() { # _ensure_bucket <bucket>
   else die "桶 ${bucket} 没建成；检查 $0 dc logs rustfs，修复后重跑原命令。"; fi
 }
 _ensure_db() { # _ensure_db <dbname>
-  if dc exec -T postgres psql -U postgres -lqt 2>/dev/null | cut -d'|' -f1 | grep -qw "$1"; then
+  # 精确查询而不是 `psql -l | grep -q`：库多时列表超过管道缓冲，grep -q 先退出，
+  # 上游吃 SIGPIPE，在 pipefail 下把已有的库判成不存在。
+  if [ "$(dc exec -T postgres psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$1'" 2>/dev/null | tr -d '\r')" = "1" ]; then
     info "   库 $1 已存在"
   else
     dc exec -T postgres psql -U postgres -c "CREATE DATABASE \"$1\"" >/dev/null && info "   建库 $1"
