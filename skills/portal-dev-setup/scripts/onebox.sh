@@ -1151,7 +1151,8 @@ cmd_up() {
   for mk in ${CATALOG//,/ }; do
     _is_manifest_app "$mk" || continue
     info "④b 目录里的清单型 App：${mk}"
-    ADD_QUIET=1 cmd_add "$mk" || warn "add ${mk} 失败 —— 看上面的报错；修完重跑 $0 up（幂等）"
+    # Subshell: cmd_add stops with die, which must end this App's add, not the whole up.
+    ( ADD_QUIET=1 cmd_add "$mk" ) || warn "add ${mk} 失败 —— 看上面的报错；修完重跑 $0 up（幂等）"
   done
   info "⑤ 起门户三件套 + 基础服务" ; _portal_services_up
   _gateway_publish_note
