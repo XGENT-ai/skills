@@ -1,0 +1,4 @@
+interface:
+  display_name: "计划关键决策讨论"
+  short_description: "找出开发计划中影响实现的技术决策，给方案与推荐，用提问工具讨论后回改计划"
+  default_prompt: "使用 $discuss-dev-plan 找出指定开发计划中影响实现的关键技术决策（架构、技术路线、选型等），先自行查证，给出 2–3 个可行方案与有证据的推荐；用 Ask User 类工具（推荐项放首位）与用户逐项讨论并等待明确答复；结论写入计划的决策表/ADR/U-* 与受影响章节，讨论经过存入 decisions 记录，按真实条件重判 Ready/Blocked；外部依赖缺口转 resolve-blocked，不实施。"
