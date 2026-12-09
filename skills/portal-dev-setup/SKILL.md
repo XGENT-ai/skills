@@ -640,11 +640,13 @@ postgres / redis / RustFS / Kafka 都发布了宿主端口，init 挑选时会�
 **宿主侧**地址——容器网里地址不变（`postgres:5432` / `redis:6379` / `minio:9000` / `kafka:9092`）；
 `minio` 是 RustFS 的兼容别名，`MINIO_*` 配置继续使用。
 
-**Files 给的预签名地址**（上传 `uploadUrl`、下载描述符）：经门户入口 `<门户地址>/svc/files` 拿到的形如
-`<门户地址>/.onebox-s3/<桶>/…`，宿主进程与浏览器都能直接用，签名照常有效；容器里直连 `files-server:8080`
-的调用方拿到的仍是 `http://minio:9000/…`。这靠 `compose.env` 里的 `FILES_ONEBOX_S3_ORIGIN` /
-`FILES_ONEBOX_S3_PUBLIC_BASE` / `XGENT_ONEBOX_S3_UPSTREAM`，`init` / `upgrade` 自动补齐；拿到的仍是容器内地址见
-[排查表 §4](references/troubleshooting.md#4-打不开--路由不通)。
+**Files 给的预签名地址**（上传 `uploadUrl`、下载描述符）：容器里的后端直连 `files-server:8080` 拿到
+`http://minio:9000/…` 这类网内地址，自己下载、上传都直接用；凡经门户入口 `/svc/<key>` 出去的 JSON 响应
+（浏览器、MCP 客户端、宿主 CLI 都在这一侧）和重定向 `Location`，反代统一把它换成 `<入口>/.onebox-s3/<桶>/…`，
+签名照常有效。所以容器形态的 App 把 Files 地址原样转给浏览器即可，不用自己改写，也不用分「给谁用」。
+这靠反代镜像自带的改写扩展与 `compose.env` 的 `XGENT_ONEBOX_S3_UPSTREAM`（`init` / `upgrade` 补齐）；
+旧盒留下的 `FILES_ONEBOX_S3_ORIGIN` / `FILES_ONEBOX_S3_PUBLIC_BASE` 已无进程读取，可删。浏览器拿到的仍是
+容器内地址见[排查表 §4](references/troubleshooting.md#4-打不开--路由不通)。
 
 ## 6. 初始化、升级与重置
 

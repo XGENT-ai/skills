@@ -808,14 +808,11 @@ _vectordb_defaults() {
   chmod 600 "$ENV_FILE" || die "无法保护 compose.env 权限，操作中止。"
 }
 _onebox_storage_defaults() {
-  # Presigned URLs carry the in-network storage host. Files re-bases the ones it returns through
-  # the portal entry onto <portal>/.onebox-s3, which the proxy forwards with the signed Host.
-  # Absent keys only: a box whose storage uses another endpoint keeps its own values.
+  # Presigned URLs carry the in-network storage host. The proxy re-bases them in /svc responses
+  # onto <entry>/.onebox-s3 and forwards that route with the signed Host.
+  # Absent key only: a box whose storage uses another endpoint keeps its own value.
   local origin; origin="$(_eff S3_ENDPOINT http://minio:9000)"; origin="${origin%/}"
-  grep -q '^FILES_ONEBOX_S3_ORIGIN=' "$ENV_FILE" || _env_set FILES_ONEBOX_S3_ORIGIN "$origin"
   grep -q '^XGENT_ONEBOX_S3_UPSTREAM=' "$ENV_FILE" || _env_set XGENT_ONEBOX_S3_UPSTREAM "${origin#*://}"
-  grep -q '^FILES_ONEBOX_S3_PUBLIC_BASE=' "$ENV_FILE" \
-    || _env_set FILES_ONEBOX_S3_PUBLIC_BASE "$(_eff PORTAL_BASE_URL http://localhost)/.onebox-s3"
 }
 _vectordb_assets_current() {
   grep -qE '^  vectordb:' "$HOME_DIR/docker-compose.yml" \
