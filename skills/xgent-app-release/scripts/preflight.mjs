@@ -330,10 +330,9 @@ if (!manifestPath) {
     }
     // 两级 schema 与独立 tenantConfig 共用配置检查；完整字段约束由门户提交面执行。
     const textOk = (value) => typeof value === "string" ? !!value.trim() : isObj(value) && typeof value["zh-CN"] === "string" && !!value["zh-CN"].trim();
-    const checkConfig = (tc, where, allowProtocol = false) => {
+    const checkConfig = (tc, where) => {
       if (!isObj(tc) || Array.isArray(tc)) { err(`${where} 必须是配置对象`); return; }
-      const protocol = allowProtocol && Object.hasOwn(tc, "protocol");
-      const known = ["label", "path", "scopes", protocol ? "protocol" : "schema"];
+      const known = ["label", "path", "scopes", "schema"];
       if (Object.keys(tc).some(k => !known.includes(k))) err(`${where} 包含未知字段或混合呈现模式`);
       if (!["micro", "service"].includes(mf.type ?? "micro")) err(`${where} 只支持 micro/service`);
       if (!textOk(tc.label)) err(`${where}.label 必须是非空字符串或带 zh-CN 的多语对象`);
@@ -342,12 +341,6 @@ if (!manifestPath) {
       if (!Array.isArray(tc.scopes) || !tc.scopes.length || tc.scopes.some(scope => typeof scope !== "string" || !scope.trim()))
         err(`${where}.scopes 必须是非空字符串数组`);
       else for (const scope of tc.scopes) if (!declared.has(scope)) err(`${where}.scopes 的「${scope}」未声明在 listing scopes 中`);
-      if (protocol) {
-        if (tc.protocol !== "skills-settings-v1" || tc.path !== "/v1/settings") err(`${where} 必须使用 skills-settings-v1 和 /v1/settings`);
-        if (!Array.isArray(tc.scopes) || tc.scopes.length !== 2 || !ns.some(prefix => tc.scopes.includes(`${prefix}.read`) && tc.scopes.includes(`${prefix}.admin`)))
-          err(`${where}.scopes 必须恰含同一自有命名空间的 read/admin`);
-        return;
-      }
       const walk = (node, where, depth) => {
         if (!isObj(node) || Array.isArray(node)) { err(`${where} 必须是对象`); return; }
         if (depth > 4) { err(`${where} 嵌套超过 4 层`); return; }
@@ -390,7 +383,7 @@ if (!manifestPath) {
         if ((mf.type ?? "micro") !== "micro" || (Array.isArray(mf.openModes) && !mf.openModes.includes("embed"))) err(`${where} 嵌入页只支持 micro + embed`);
       }
     }
-    if (mf.tenantConfig !== undefined && mf.tenantConfig !== null) checkConfig(mf.tenantConfig, "manifest.tenantConfig", true);
+    if (mf.tenantConfig !== undefined && mf.tenantConfig !== null) checkConfig(mf.tenantConfig, "manifest.tenantConfig");
     /* ③b requiredEnvNotes：只能给 requiredEnv 里的键写说明，非空、≤200 字（与门户同口径）。 */
     if (mf.requiredEnvNotes !== undefined) {
       const declaredEnv = new Set((Array.isArray(mf.requiredEnv) ? mf.requiredEnv : [])

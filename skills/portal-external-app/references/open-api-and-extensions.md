@@ -116,14 +116,18 @@ HTTP 非 200 只留传输/认证/路由层：400 参数结构错、401 TDT 缺�
 - 触发时：应用配了 `webhookUrl` → 调 webhook（payload 带 userId）；否则给任务主人发收件箱提醒。
 - 取消务必走应用（SDK→DELETE）；直接删库行不会停掉内存里的调度器。
 
-**服务态 `/scheduler/service/tasks`**：App 后端自己的任务，归属 `(应用, 租户)`，没有用户，到点回调 App 自己的服务后端。
+**服务态 `/api/v1/scheduler/service/tasks`**：App 后端自己的任务，归属 `(应用, 租户)`，没有用户，到点回调 App 自己的服务后端。
 
-- 前提：清单声明的服务账号持 `scheduler.read` / `scheduler.write`，且持 `scheduler.callback`（服务专用 scope，经 `privilegedServiceScopes` 申请）；缺回调身份建任务即 `SCHEDULER_NO_CALLBACK_IDENTITY`，App 没有可回调的服务后端即 `SCHEDULER_NO_CALLBACK_BASE`。
-- 创建 body `{ name, cron | runAt, tz?, callbackPath, params?, timeoutS? }`：`cron` 与 `runAt`（RFC3339，一次性）二选一，`runAt` 已过去就立即触发一次；`callbackPath` 以 `/` 开头、不含 `..` 与协议，主机由平台按 App 服务地址解析；`timeoutS` 为 1–600，默认 30。
+- 前提：用绑定本 App 的服务账号[为目标租户签服务票](service-tokens.md#4-服务账号m2m)，带 `Authorization: Bearer <access_token>` 调任务端点。票须有 `scheduler.write`（写）或 `scheduler.read`（读）；本 App 还须有持 `scheduler.callback` 的平台服务账号（服务专用 scope，经 `privilegedServiceScopes` 申请）。缺回调身份建任务即 `SCHEDULER_NO_CALLBACK_IDENTITY`，App 没有可回调的服务后端即 `SCHEDULER_NO_CALLBACK_BASE`。
+- `POST /api/v1/scheduler/service/tasks`，JSON `{ name, cron | runAt, tz?, callbackPath, params?, timeoutS? }`：`cron` 与 `runAt`（RFC3339，一次性）二选一，`runAt` 已过去就立即排队一次；`callbackPath` 以 `/` 开头、不含 `..` 与协议，主机由平台按 App 服务地址解析；`timeoutS` 为 1–600，默认 30。创建成功从信封 `data.id` 取任务 ID、`data.status` 为 `active`；`GET /api/v1/scheduler/service/tasks/:id` 读回该任务的 `data.status` 与投递摘要。
 - 上限：每 (应用, 租户) 默认 1000 个 active/paused 任务（平台可调），超限 `SCHEDULER_LIMIT` 带 `used / limit`；终态任务不占额度。
 - PATCH 可改 `name` / `tz` / `params` / `status`（`active` / `paused`），周期任务改 `cron`、一次性任务改 `runAt`，两者不能互转；终态任务、已入队的一次性任务改时间回 `TASK_STATE_INVALID`，请新建。
 - 回调：`POST <服务地址><callbackPath>`，`Authorization: Bearer` 一张只含 `scheduler.callback`、钉死租户、短寿命的服务票，请求头 `x-xgent-delivery-id` / `x-xgent-task-id` / `x-xgent-attempt`，body `{ task, trigger: "schedule", at, params, taskId, deliveryId, attempt, scheduledFor }`。接收方照常自省，并**断言 `kind=service`、`azp` 等于自己的 listingKey、含 `scheduler.callback`**：每个接回调的 App 都持这个 scope，只验 scope 会放行别的 App 的回调。
-- 至少一次投递：只有 2xx 算成功（3xx 不跟随，按失败算）；失败指数退避，最多 30 次、总跨度一天以上，用 `x-xgent-delivery-id` 去重。列表与详情带 `lastFiredAt`、`lastDeliveryStatus`、`attempts`。App 在该租户停用或卸载后不再回调。
+- **投递记录与回调尝试**：同一条投递可尝试多次，只有 2xx 算成功（3xx 不跟随，按失败算）；失败指数退避，最多 30 次、总跨度一天以上，用 `x-xgent-delivery-id` 去重。列表与详情带 `lastFiredAt`（最近投递的 `scheduledFor`）、`lastDeliveryStatus`、`attempts`，不是应用已执行动作的凭证。
+- **App 停用或卸载**：状态变更与取消在同一事务提交，将该 `(App, 租户)` 的非终态服务任务（`active` / `paused`）和它们尚未开始的投递置为 `canceled`，包括与停用并发时已入队的投递；取消的投递不会在重新启用后再次被认领。取消不会撤回已经开始的回调尝试；收到回调或重试仍应在执行动作前依据安装事件流判断原定时刻是否可执行。重新启用不恢复旧任务；读到 `enabled` 时，前一轮停用的取消事务已完成，此后新建的任务不会被那次停用取消扫掉。
+- **仅 Scheduler 中断**（App 未停用）：恢复后，每个仍为 `active` 且保存的 `next_run_at` 已到期的任务，按这个时间产生一条投递（`scheduledFor`），周期任务再从当前时间计算下一次。停机期间其余 cron 节拍不逐个回放，没有最长补投窗口。这是一条投递，不是只发一次 HTTP 请求。
+
+**按安装事件处理定时动作**：按 [安装事件流](native-clients.md#44-app-安装事件流) 把历史读到 `coveredThrough` 覆盖待判断时刻。收到回调时，以门户的 `scheduledFor` 判断这次投递的触发时刻，不用回调到达时间。旧任务取消、没有回调时，按 App 保存的原计划时刻判断（一次性任务即提交时保存的 `runAt`）。不要为停用期间到点的动作补发；读到 `enabled` 后，把启用后才到点、仍需执行但原任务已取消的动作重新 POST 建任务，保存新 ID，并可用 GET 验证状态。重建一个已过 `runAt` 的任务会立即排队，新投递的 `scheduledFor` 可能不同，不能拿它覆盖 App 保存的原计划时刻。
 
 ## 6. 内容服务（headless CMS）
 

@@ -77,6 +77,36 @@ await userKeys.bindExisting(tdt,
 
 App 的项目、文件或资源白名单由 App 自己维护；复杂设置放在 App 自己的管理面。清单不包含可执行插件、任意请求模板或业务表单 schema。
 
+## 交互式绑定：由用户选择本次范围
+
+需要选择项目、能力等业务范围时，在已审批 `cliAccess` 中增加 `"bindProtocol": "interactive-v1"`，随前端产物交付 **`/apps/<listingKey>/cli-bind.html`**。此选择器是独立静态产物，不依赖普通 App 的 openModes 或 embedUrl。这是双端合同：目标门户须已部署对应 API 和 `/cli/auth`，仅更新类型不够。未声明的 App 沿用上面的 v1；声明后门户不再为该目标签发普通绑定 TDT，也不接受普通 TDT 确认。无需修改 CLI 的启动参数。
+
+1. 门户在原 `/cli/auth` 建一条 pending，取得 `POST /api/me/access-keys/:id/targets/:appKey/setup-ticket` 的短票，以 `Authorization: Bearer clib_…` 向受审 `bindPath` POST `{credentialId}`。**仅这个绑定端点**接纳短票，不把它当用户登录或资源 token。App 后端以**自己的平台托管、具有 `token.introspect` 能力的 SA Basic** 向固定门户 `POST /api/tokens/cli-binding/inspect`，JSON `{ "ticket": "<short ticket>" }`。核对返回的 `credentialId` 等于请求 ID，使用门户给出的 `userId, tenantId, appKey, listingKey, appId, installationRevision, scopes, expiresAt, bound`；`expiresAt` 是密钥到期，不是短票到期。短票不晚于 5 分钟、pending 或密钥本身的到期时间。不能指定另一目标或 pending，不能换普通 TDT。
+2. 若需选择，返回 HTTP 200 `{ "ok": true, "data": { "status": "configuration_required" } }`，**此时不确认、不创建可用策略**。无需另选且已经按本次范围提交本地绑定、确认同一目标时，可返回 `status: "bound"`。不要返回跳转 URL。门户保留同一 pending 和原 CLI 回调，让用户打开设置；可重新打开以取得新短票，不会创建新 key。首调失败或 App 返回 bound 但门户尚无相符确认时，只能重试同一目标、显式跳过或取消。协议或受审绑定路径发生变化，旧确认不能用于新交互绑定。
+3. `cli-bind.html` 是 App 发布的**自包含 HTML**，选择器的 JS/CSS 内联。门户从同源固定产物读取（拒绝重定向），在禁止同源访问的沙箱内运行。不能访问父页、普通 SDK 握手或任意网络；不依赖外部脚本、样式、Cookie 或 localStorage。通过下列专用 `MessagePort` 与宿主交互。`init` 的短票只保存在内存，禁止放入 URL、日志或持久存储。宿主只把 `bind` 的 `body` 原样 POST 到同一个受审 `bindPath`，自动附该短票；调用者不能指定 URL、方法或 header。业务字段不进入门户 API、数据模型或审计。响应经 port 返回 `{id,ok:true,data}` 或 `{id,ok:false,error}`。
+
+```js
+addEventListener('xgent:cli-binding', ({ detail: port }) => {
+  port.onmessage = ({ data }) => {
+    if (data.type === 'init') {
+      // 用本 App 的 bindPath 加载可选范围；按需用 id 对应多次调用。
+      port.postMessage({ type: 'bind', id: 'options', body: { action: 'options' } });
+    } else if (data.id === 'options' && data.ok) {
+      renderChoices(data.data, choice => { // 仅在用户显式保存后提交
+        port.postMessage({ type: 'bind', id: 'save', body: { action: 'save', choice } });
+      });
+    } else if (data.id === 'save' && data.ok) {
+      port.postMessage({ type: 'return' });
+    } else if (!data.ok) showError(data.error);
+  };
+});
+```
+
+4. App 后端对每次选择重新 inspect，按该用户在本租户的当前资格与 `scopes` 校验实际范围；只读选择不得要求写权限。先按本次 `credentialId` 和目标幂等提交本地策略，再用同一 SA Basic 与 `{ticket}` 调 `POST /api/tokens/cli-binding/confirm`。同一绑定的重试不扩大范围；不得采用最后一次选择、空选代表全部、或另外签一把钥匙。失败不报告保存成功。
+5. App 的 `return` 仅提示原页读取 `GET /api/me/access-keys/:id/bindings`。未发现该目标已确认时仍停留设置；确认后由用户完成原申请。跳过会摘除该目标并让其未过期票据失效，整次取消撤销 pending。完成时重新检查安装、同意和 scope；零目标、过期或会话主体变化均不交付可用密钥。明文只在原授权页和原回环回调中出现，不通过 App 或 port 传送。
+
+验收从真实 `/cli/auth` 选只读目标，用同一把 key 验所选资源可读、未选资源拒绝、写入拒绝；再验未确认返回、跳过单个目标、整次取消和过期。门户仓的 `apps/api/scripts/verify-cli-binding-browser.ts` 是隔离 App 夹具，不替代 App 自身的业务联验。
+
 ## App 直接委托签发
 
 不经门户授权页、由 App 自己的设置页给当前用户签一把只进本 App 的密钥时，用同一个 client（门户拒绝服务身份、用户密钥和交换票发起签发）：
