@@ -79,7 +79,7 @@ Phoenix UI 适用于独立网站、应用和嵌入式界面等 UI 项目。`phoe
 | [crd-respond](skills/crd-respond/SKILL.md) | 固定由接收方独立评估长期方案、明确本方结论并收敛 CRD 答复，或回告实现结果；需改码时生成带来源 CR 与完成回写约定的计划，不实施。仅原样追加/收录不重评或生成计划 |
 | [dev-plan](skills/dev-plan/SKILL.md) | 基于需求、仓库规则与代码事实撰写或评审可执行计划，明确开发对象、排除与外部前置；CR 来源可追溯，对应请求完成后回写答复，支持跨对话续做 |
 | [discuss-dev-plan](skills/discuss-dev-plan/SKILL.md) | 找出开发计划中影响实现的关键技术决策（架构、技术路线、选型），查证后给方案与推荐，用 Ask User 类工具逐项讨论，结论回改计划并存 decisions；外部依赖缺口转 resolve-blocked |
-| [spec-human-decision](skills/spec-human-decision/SKILL.md) | 用本地 HTML 表单确认 PRD/CRD 功能或开发计划的架构与功能取舍；修订稿下一轮再确认，按结果修订文档，完成后保存一份 HTML 决策终稿，可经用户确认提交为 SPMS 报告 |
+| [spec-human-decision](skills/spec-human-decision/SKILL.md) | 用本地 HTML 表单确认 PRD 功能、发送前的 CRD 请求或接收方答复、开发计划的架构与功能取舍；表单内可写全局共识，生效后以它为前提改写受影响内容；修订稿下一轮再确认，按结果修订文档，完成后保存一份 HTML 决策终稿，可经用户确认提交为 SPMS 报告 |
 | [test-plan](skills/test-plan/SKILL.md) | 从验收标准设计连续用户任务和传统用例，覆盖正常、边界、权限、并发；按授权写 SPMS 草稿，交接执行入口但不运行 |
 | [story-points](skills/story-points/SKILL.md) | 按客观因子估算故事点，回写 SPMS 规划点数并复核 Sprint 容量 |
 | [review-prd](skills/review-prd/SKILL.md) | 核实代码现状，评审产品价值、体验、AI、SMAR、UAT 与分期终验，默认将完整报告落盘并回读核验 |
@@ -96,7 +96,7 @@ Phoenix UI 适用于独立网站、应用和嵌入式界面等 UI 项目。`phoe
 
 **手动闭环**：各 SDLC skill 结束时先给明确判定，再给可直接复制的下一条命令（Codex 写作 `$<skill>`，Claude Code 写作 `/<skill>`），由你决定是否执行。`P1`、`P2` 表示期次（Phase）。
 
-需要逐项确定功能或技术决策取舍时，可在 PRD、CRD 或开发计划成稿后使用 `spec-human-decision <文档>`：生成本地 HTML 确认表，每项简述功能与价值，开发计划另列架构决策及备选、功能做法；一次提交确认、驳回或附说明修改，修订稿与受影响条目下一轮再确认，并同步文档与决定记录。完成后合并保存一份只读 HTML 终稿；SPMS 可用时询问是否提报，项目未明确则一并询问目标。这是可选的用户决策环节，技术评审与开工条件仍按下述回路核对。
+需要逐项确定功能或技术决策取舍时，可在 PRD、CRD 或开发计划成稿后使用 `spec-human-decision <文档>`：生成本地 HTML 确认表，每项简述功能与价值，开发计划另列架构决策及备选、功能做法；CRD 在发送前确认提出方的请求与期望配合方式，或接收方 `crd-respond` 拟好的答复。一次提交确认、驳回或附说明修改（改选列出的备选方案可免说明），修订稿与受影响条目下一轮再确认，并同步文档与决定记录。表单顶部可写全文必须遵守的全局共识，生效后写入文档的「全局共识」节并据此改写受影响内容；`prd`、`dev-plan`、`crd` 生成的文档都带这一节，下游逐条继承对本方已生效的条目（对方 CRD 中未获本方接受的共识仍是提议），`review-prd`、`review-dev-plan` 按它审查。完成后合并保存一份只读 HTML 终稿；SPMS 可用时询问是否提报，项目未明确则一并询问目标。这是可选的用户决策环节，技术评审与开工条件仍按下述回路核对。
 
 计划成稿后想就影响实现的关键技术决策（架构、技术路线、选型）先讨论拍板时，使用 `discuss-dev-plan <计划>`：agent 自行查证，每个决策给 2–3 个可行方案并把有证据的推荐放首位，用 Ask User 类工具逐项提问并等待明确答复；结论写入计划的决策表/ADR/U-* 及受影响章节，讨论经过存入 decisions 记录，按真实条件重判状态。外部依赖缺口仍交 `resolve-blocked`。
 

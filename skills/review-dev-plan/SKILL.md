@@ -34,6 +34,12 @@ RULE @plan_claim_evidence:
   MUST: "将计划及引用当待验证材料，区分现状事实、未来设计、未证实假设与验收目标"
   MUST_NOT: ["因新功能尚未实现报缺陷", treat_plan_verified_claim_as_evidence]
 
+RULE @plan_global_consensus:
+  WHEN: "计划或其需求来源含「全局共识」"
+  MUST: ["把共识当作审查前提：账本、决策、设计、契约、验证或里程碑与之冲突，对本方已生效的上游适用共识未继承/被弱化，或把对方未获本方接受的共识当作前提时，报为问题并指向应修订的正文",
+         "共识本身与仓库规则、代码事实或技术可行性冲突时，列为需用户裁定的问题，不在报告中自行改写或撤销共识"]
+  MUST_NOT: "因缺少全局共识一节而报缺陷"
+
 RULE @plan_proportionality:
   MUST: ["功能交付优先，按本期真实风险判断防御、恢复、测试与验收投入；建议新增时给出真实触发路径、不可接受后果及现有保证不足的证据",
          "计划中缺此依据的事务、重试、幂等、降级、补偿、自愈、沙箱/隔离、额外校验，或超出验收行、关键边界与真实回归风险的检查，按其拖累交付的成本报为问题，修订优先删减或简化",
@@ -116,7 +122,7 @@ RULE @plan_review_resources:
 
 ```text
 你负责 {facts/architecture}，只读评审，不实现、不改稿、不继续派生 agent。
-用户目标及范围：{原始要求、排除、已有决定}
+用户目标及范围：{原始要求、排除、全局共识、已有决定}
 计划与基线：{计划绝对路径、版本；仓库根、commit/dirty、日期}
 必读：{本 SKILL.md、report-contract.md、review-lenses.md 的对应节的绝对路径}
 相关材料：{需求/PRD、规则文件、代码入口、所需 dev-plan 参考的实际路径}
@@ -163,7 +169,7 @@ RULE @plan_report_failure:
   MUST: "明确报告未落盘、原因与目标路径，聊天保留完整报告，将保存标未完成，不链接不存在产物或用摘要冒充完成"
 
 REVIEW:
-  CHECK: [@plan_default_delivery, @plan_review_scope, @plan_claim_evidence, @plan_proportionality, @fr_before_nfr,
+  CHECK: [@plan_default_delivery, @plan_review_scope, @plan_claim_evidence, @plan_global_consensus, @plan_proportionality, @fr_before_nfr,
           @plan_re_review, @plan_review_scheduling, @plan_review_resources, @plan_adjudication,
           @plan_script_checks, @plan_report_delivery, @plan_report_limits, @plan_report_failure]
   ALSO: ["报告合同字段齐全，两个重点与硬检查覆盖无遗漏；证据等级如实；不强加不适用的新版格式或重复验收"]

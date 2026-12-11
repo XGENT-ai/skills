@@ -126,6 +126,38 @@ svg.icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor
 .facts ul { margin: 0; padding-left: 1.1em; }
 .facts .missing { color: var(--ink-3); font-style: italic; text-decoration: underline dotted; text-underline-offset: 4px; }
 .refs { font-family: var(--mono); font-size: 13px; }
+.choice-line { font-weight: 600; }
+.alt-table { width: 100%; max-width: 72ch; border-collapse: collapse; font-size: 14px; }
+.alt-table th, .alt-table td { padding: 3px 12px 3px 0; text-align: left; vertical-align: top; }
+.alt-table th { color: var(--ink-3); font-size: 12px; font-weight: 500; border-bottom: 1px solid var(--hair); }
+.alt-table tr + tr td { border-top: 1px dotted var(--hair); }
+.alt-table td:first-child { white-space: nowrap; font-weight: 500; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* 全局共识区 */
+.gc-lead, .gc-hint { margin: 0 0 10px; max-width: 72ch; color: var(--ink-2); font-size: 14px; }
+.gc-active { margin-bottom: 16px; }
+.gc-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 220px; column-gap: 20px; padding: 10px 16px; border-top: 1px solid var(--hair); }
+.gc-row:first-child { border-top: 0; }
+.gc-row .id { font: 600 14px/1.6 var(--mono); }
+.gc-row p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+/* 共识的适用范围可能是一整句授权条件，须在内容列里换行，不沿用短标签的不换行。 */
+.gc-row .tag { margin-left: 8px; white-space: normal; overflow-wrap: anywhere; }
+.gc-row .src { color: var(--ink-3); font-size: 12px; line-height: 1.9; overflow-wrap: anywhere; }
+.gc-new h3 { margin: 0 0 4px; font-size: 15px; }
+.gc-hint { font-size: 13px; }
+.gc-list { display: grid; gap: 8px; max-width: 80ch; margin-bottom: 10px; }
+.gc-input { display: flex; gap: 8px; align-items: flex-start; }
+.gc-input textarea {
+  flex: 1; min-width: 0; min-height: 48px; resize: vertical;
+  padding: 6px 8px; border: 1px solid var(--hair); border-radius: 4px;
+  background: var(--sheet); line-height: 1.5;
+}
+.gc-input textarea::placeholder { color: var(--ink-3); }
+.btn.ghost { height: 32px; padding: 0 10px; border-color: transparent; background: none; color: var(--ink-3); font-weight: 500; font-size: 13px; }
+.btn.ghost:hover { color: var(--reject); background: none; text-decoration: underline; text-underline-offset: 3px; }
+body.submitted .gc-new > .btn, body.submitted .gc-input:has(textarea:placeholder-shown) { display: none; }
+body.submitted .gc-new:not(:has(textarea:not(:placeholder-shown))) { display: none; }
 
 /* 第二轮：修订前后 */
 .revision { margin: 12px 0 0; max-width: 80ch; border-top: 1px solid var(--hair); padding-top: 10px; }
@@ -261,6 +293,8 @@ body.submitted .row { opacity: 0.85; }
   .facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .facts dt { margin-top: 6px; }
   .diff { grid-template-columns: minmax(0, 1fr); }
+  .alt-table td:first-child { white-space: normal; }
+  .gc-row { grid-template-columns: minmax(0, 1fr); row-gap: 2px; padding: 10px 0; }
   .actions { width: 100%; }
   .actions .btn { flex: 1 1 auto; }
   .review.open { max-height: 45vh; overflow-y: auto; }

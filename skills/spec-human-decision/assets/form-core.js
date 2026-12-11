@@ -1,6 +1,9 @@
-// 两个模板共用的状态与提交逻辑；模板只负责呈现。
+// 各模板共用的状态与提交逻辑；模板只负责呈现。
 (() => {
-  const data = JSON.parse(document.getElementById('form-data').textContent);
+  const dataNode = document.getElementById('form-data');
+  const data = JSON.parse(dataNode.textContent);
+  // 服务端按整份表单数据生成的版本：草稿按它隔离，提交时带回供服务端核对。
+  const version = dataNode.dataset.version;
   const STRINGS = {
     'zh-CN': {
       confirm: '确认', reject: '驳回', modify: '修改',
@@ -17,7 +20,8 @@
       reviewPending: '{n} 项未决，提交后保持待决', reviewInvalid: '{n} 项选了修改但没写说明，补齐后才能提交',
       reviewFlags: '{n} 项受其他决定影响，请确认它们的决定仍然成立',
       submitted: '已提交', submittedHint: '结果已交给 agent，可以关闭此页。', signedBy: '提交时间',
-      submitFailed: '提交失败：{msg}', offline: '本地服务已关闭，请让 agent 重新生成表单。',
+      submitFailed: '提交失败：{msg}', offline: '本地服务已断开，已填内容保存在本页。请让 agent 用原命令重启表单服务，再点提交。',
+      staleForm: '本地服务已换成新版本的表单，此页是旧版本，本次未提交。请刷新页面，按新版本填写。',
       decided: '已决 {n} / {total}', draftSaved: '草稿已自动保存在本浏览器',
       colId: '编号', colItem: '条目', colDecisionItem: '决策', tradeoff: '取舍', option: '方案', colFlag: '标记', colDecision: '结论',
       metaDoc: '文档', metaVersion: '版本', metaScope: '本次范围', metaRound: '轮次',
@@ -25,6 +29,12 @@
       tallyPending: '待决', tallyFlagged: '受影响', tallyInvalid: '缺修改说明', nextPending: '下一个待决',
       decisionOf: '{id} 的结论', noteModify: '修改说明（必填）', noteModifyAlt: '补充说明（可选）', noteReject: '驳回理由（可选）',
       reviewCounts: '确认 {c} · 驳回 {r} · 修改 {m}',
+      request: '对方请求', stance: '本方答复', basis: '依据', codeAction: '本方代码动作', replies: '逐项答复', kindReply: 'CRD 答复确认单',
+      consensus: '全局共识', consensusLead: '这些条目是全部表述的前提。提交后 agent 会以生效的共识为准，改写所有受影响的内容。',
+      consensusActive: '已生效', consensusCandidates: '候选共识', statement: '共识', scope: '适用范围', affectsItems: '影响条目',
+      consensusNew: '新增或修订', consensusHint: '写一条需要全文遵守的原则或知识；修订或撤销已有共识请写明编号。提交后按原话生效。',
+      consensusPlaceholder: '例：所有导出只含当前租户的数据', consensusAdd: '添加一条', consensusRemove: '删除这条',
+      reasonConsensus: '受全局共识影响', reviewConsensus: '新增或修订共识 {n} 条，提交后生效', submittedConsensus: '共识 {n} 条',
     },
     en: {
       confirm: 'Confirm', reject: 'Reject', modify: 'Modify',
@@ -41,7 +51,8 @@
       reviewPending: '{n} undecided; they stay pending', reviewInvalid: '{n} marked Modify without a note; add notes to submit',
       reviewFlags: '{n} affected by other decisions; make sure those decisions still hold',
       submitted: 'Submitted', submittedHint: 'The result is with the agent. You can close this page.', signedBy: 'Submitted at',
-      submitFailed: 'Submit failed: {msg}', offline: 'The local server has stopped. Ask the agent to generate the form again.',
+      submitFailed: 'Submit failed: {msg}', offline: 'The local server has stopped; your answers are kept in this page. Ask the agent to restart the form with the same command, then submit again.',
+      staleForm: 'The local server now serves a newer version of this form; this page is out of date and nothing was submitted. Refresh the page and answer the new version.',
       decided: '{n} of {total} decided', draftSaved: 'Draft saved in this browser',
       colId: 'ID', colItem: 'Item', colDecisionItem: 'Architecture decision', tradeoff: 'Trade-off', option: 'Option', colFlag: 'Flags', colDecision: 'Decision',
       metaDoc: 'Document', metaVersion: 'Version', metaScope: 'Scope', metaRound: 'Round',
@@ -49,6 +60,12 @@
       tallyPending: 'Pending', tallyFlagged: 'Affected', tallyInvalid: 'Missing notes', nextPending: 'Next pending',
       decisionOf: 'Decision for {id}', noteModify: 'What should change (required)', noteModifyAlt: 'Extra note (optional)', noteReject: 'Reason (optional)',
       reviewCounts: '{c} confirmed · {r} rejected · {m} modified',
+      request: 'Their request', stance: 'Our reply', basis: 'Basis', codeAction: 'Our code change', replies: 'Item replies', kindReply: 'CRD reply confirmation',
+      consensus: 'Global consensus', consensusLead: 'These entries are premises for everything below. After you submit, the agent rewrites whatever they affect.',
+      consensusActive: 'In effect', consensusCandidates: 'Proposed consensus', statement: 'Consensus', scope: 'Applies to', affectsItems: 'Affects items',
+      consensusNew: 'Add or revise', consensusHint: 'Write a principle or fact the whole document must follow; name the ID to revise or withdraw one. It takes effect as written.',
+      consensusPlaceholder: 'e.g. Exports only ever contain the current tenant\u2019s data', consensusAdd: 'Add an entry', consensusRemove: 'Remove this entry',
+      reasonConsensus: 'Affected by global consensus', reviewConsensus: '{n} consensus entries added or revised; they take effect on submit', submittedConsensus: '{n} consensus entries',
     },
   };
   const strings = STRINGS[data.locale] ?? STRINGS['zh-CN'];
@@ -61,16 +78,22 @@
   const downstream = new Map(data.items.map(item => [item.id, []]));
   for (const [id, ups] of upstream) for (const up of ups) downstream.get(up).push(id);
 
-  const fingerprint = JSON.stringify([data.title, data.round, data.documents, data.items.map(item => [item.id, item.revision?.after ?? item.what ?? item.choice])]);
-  let hash = 0;
-  for (const char of fingerprint) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
-  const storageKey = `spec-human-decision:${hash.toString(36)}`;
+  const storageKey = `spec-human-decision:${version}`;
 
   const state = new Map(data.items.map(item => [item.id, { decision: null, note: '', alternative: undefined }]));
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
     for (const [id, answer] of Object.entries(saved)) if (state.has(id)) state.set(id, { ...state.get(id), ...answer });
   } catch { /* 隐私模式或存储被禁用时不保留草稿 */ }
+
+  // 用户在共识区新写的条目，与逐项答复分开保存草稿。
+  const consensusKey = `${storageKey}:consensus`;
+  let newConsensus = [''];
+  try {
+    const saved = JSON.parse(localStorage.getItem(consensusKey) ?? 'null');
+    if (Array.isArray(saved) && saved.length) newConsensus = saved.map(String);
+  } catch { /* 同上 */ }
+  const filledConsensus = () => newConsensus.map(text => text.trim()).filter(Boolean);
 
   const listeners = new Set();
   let phase = 'editing';
@@ -102,22 +125,30 @@
     notify([id, ...downstream.get(id)]);
   }
 
+  function setConsensus(next) {
+    if (phase !== 'editing') return;
+    newConsensus = next;
+    try { localStorage.setItem(consensusKey, JSON.stringify(newConsensus)); } catch { /* 同上 */ }
+  }
+
   async function submit() {
     if (counts().invalid) return { errors: [t('noteRequired')] };
     phase = 'submitting';
     notify([]);
     const body = {
+      version,
       items: data.items.map(item => {
         const { decision, note, alternative } = state.get(item.id);
         return { id: item.id, decision, ...(note.trim() ? { note: note.trim() } : {}), ...(alternative !== undefined ? { alternative } : {}) };
       }),
+      ...(filledConsensus().length ? { consensus: filledConsensus().map(text => ({ text })) } : {}),
     };
     try {
       const response = await fetch('/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       const reply = await response.json();
-      if (!response.ok) throw new Error(reply.errors.join('；'));
+      if (!response.ok) throw new Error(response.status === 409 ? t('staleForm') : reply.errors.join('；'));
       phase = 'submitted';
-      try { localStorage.removeItem(storageKey); } catch { /* 同上 */ }
+      try { localStorage.removeItem(storageKey); localStorage.removeItem(consensusKey); } catch { /* 同上 */ }
       notify([]);
       return { ok: true };
     } catch (error) {
@@ -177,13 +208,32 @@
     return present.length ? h('span', { class: 'tags' }, present.map(value => h('span', { class: 'tag', text: value }))) : undefined;
   };
 
+  const alternatives = alts => alts?.length ? h('table', { class: 'alt-table' }, [
+    h('thead', {}, h('tr', {}, [h('th', { scope: 'col', text: t('option') }), h('th', { scope: 'col', text: t('tradeoff') })])),
+    h('tbody', {}, alts.map(alt => h('tr', {}, [h('td', { text: alt.name }), h('td', { text: alt.tradeoff })]))),
+  ]) : undefined;
+
+  const consensusBody = item => [
+    h('h3', { id: `title-${item.id}` }, item.title),
+    facts([
+      [t('statement'), h('span', { class: 'choice-line', text: item.statement })],
+      [t('scope'), item.scope],
+      [t('why'), item.why],
+      [t('affectsItems'), refs(item.affects)],
+      [t('impact'), item.impact],
+    ]),
+  ];
+
   const rows = new Map();
   let showErrors = false;
 
   function revisionBlock(item) {
     const revision = item.revision;
     if (!revision) return undefined;
-    const why = revision.reason === 'modify' ? t('reasonModify') : revision.cause ?? t('reasonDependency');
+    // modify 的固定说明之外，同时生效的其他起因（如共识）写在 cause 里，一并显示。
+    const why = revision.reason === 'modify'
+      ? [t('reasonModify'), revision.cause].filter(Boolean).join(data.locale === 'en' ? '; ' : '；')
+      : revision.cause ?? t(revision.reason === 'consensus' ? 'reasonConsensus' : 'reasonDependency');
     return h('div', { class: 'revision' }, [
       h('p', { class: 'why' }, [h('b', { text: `${t('backBecause')}：` }), why]),
       h('div', { class: 'diff' }, [
@@ -337,6 +387,7 @@
       c.pending ? h('li', {}, jumpLink(firstWhere(id => state.get(id).decision === null), t('reviewPending', { n: c.pending }))) : null,
       c.invalid ? h('li', { class: 'bad' }, jumpLink(firstWhere(invalid), t('reviewInvalid', { n: c.invalid }))) : null,
       c.flagged ? h('li', {}, jumpLink(firstWhere(id => flags(id).length > 0), t('reviewFlags', { n: c.flagged }))) : null,
+      filledConsensus().length ? h('li', { text: t('reviewConsensus', { n: filledConsensus().length }) }) : null,
     ];
     const send = h('button', { class: 'btn primary', type: 'button', disabled: c.invalid > 0 || phase === 'submitting', onclick: async () => {
       const outcome = await submit();
@@ -374,7 +425,7 @@
     progress.replaceChildren(
       h('strong', { text: `${decided} / ${c.total}` }),
       h('small', { text: t('draftSaved') }),
-      h('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': c.total, 'aria-valuenow': decided, 'aria-label': t('decided', { n: decided, total: c.total }) }, h('i', { style: `transform:scaleX(${decided / c.total})` })),
+      h('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': c.total, 'aria-valuenow': decided, 'aria-label': t('decided', { n: decided, total: c.total }) }, h('i', { style: `transform:scaleX(${c.total ? decided / c.total : 1})` })),
     );
     nextButton.disabled = !pendingId || phase !== 'editing';
     submitButton.disabled = phase !== 'editing';
@@ -382,25 +433,79 @@
     if (phase === 'submitting' && review.classList.contains('open')) renderReview([]);
     if (phase === 'submitted') {
       document.body.classList.add('submitted');
+      renderConsensusInputs();
       signInner.replaceChildren(h('dl', { class: 'done', role: 'status' }, [
-        h('div', {}, [h('dt', { text: t('submitted') }), h('dd', { text: t('reviewCounts', { c: counts().confirm, r: counts().reject, m: counts().modify }) })]),
+        h('div', {}, [h('dt', { text: t('submitted') }), h('dd', { text: [t('reviewCounts', { c: counts().confirm, r: counts().reject, m: counts().modify }), filledConsensus().length ? t('submittedConsensus', { n: filledConsensus().length }) : ''].filter(Boolean).join(' · ') })]),
         h('div', {}, [h('dt', { text: t('signedBy') }), h('dd', { class: 'mono', text: new Date().toLocaleString(data.locale ?? 'zh-CN') })]),
         h('p', { text: t('submittedHint') }),
       ]));
     }
   }
 
-  // mount({ kind, sections: [{ title, itemLabel?, items }], body(item) })：模板提供分区与条目正文。
+  // 全局共识区：已生效条目只读，用户可新增或修订（修订、撤销写明编号）；候选共识作为普通条目逐项决定。
+  let consensusList;
+  function renderConsensusInputs() {
+    const locked = phase !== 'editing';
+    consensusList.replaceChildren(...newConsensus.map((text, index) => {
+      const id = `consensus-new-${index}`;
+      return h('div', { class: 'gc-input' }, [
+        h('label', { for: id, class: 'sr', text: `${t('consensusNew')} ${index + 1}` }),
+        // 输入时就刷新核对区；若在失焦时刷新，会在点击「确认提交」的中途替换按钮，吞掉这次点击。
+        h('textarea', { id, rows: 2, placeholder: t('consensusPlaceholder'), disabled: locked, oninput: event => {
+          setConsensus(newConsensus.map((value, i) => (i === index ? event.target.value : value)));
+          notify([]);
+        } }, []),
+        newConsensus.length > 1 && !locked ? h('button', { class: 'btn ghost', type: 'button', 'aria-label': `${t('consensusRemove')} ${index + 1}`, onclick: () => {
+          setConsensus(newConsensus.filter((_, i) => i !== index));
+          renderConsensusInputs();
+          notify([]);
+        } }, t('consensusRemove')) : null,
+      ]);
+    }));
+    newConsensus.forEach((text, index) => { consensusList.children[index].querySelector('textarea').value = text; });
+  }
+  function renderConsensus() {
+    consensusList = h('div', { class: 'gc-list' });
+    renderConsensusInputs();
+    const active = data.consensus ?? [];
+    return h('section', { class: 'section gc', 'aria-labelledby': 'gc-title' }, [
+      h('h2', { id: 'gc-title' }, [t('consensus'), active.length ? h('small', { text: `${active.length}` }) : null]),
+      h('p', { class: 'gc-lead', text: t('consensusLead') }),
+      active.length ? h('div', { class: 'table gc-active', 'aria-label': t('consensusActive') }, active.map(entry => h('div', { class: 'gc-row' }, [
+        h('span', { class: 'id', text: entry.id }),
+        h('p', {}, [entry.text, entry.scope ? h('span', { class: 'tag', text: entry.scope }) : null]),
+        h('span', { class: 'src', text: entry.source ?? '' }),
+      ]))) : null,
+      h('div', { class: 'gc-new' }, [
+        h('h3', { text: t('consensusNew') }),
+        h('p', { class: 'gc-hint', text: t('consensusHint') }),
+        consensusList,
+        h('button', { class: 'btn', type: 'button', onclick: () => {
+          setConsensus([...newConsensus, '']);
+          renderConsensusInputs();
+          consensusList.lastElementChild.querySelector('textarea').focus();
+        } }, t('consensusAdd')),
+      ]),
+    ]);
+  }
+
+  // mount({ kind, sections: [{ title, itemLabel?, items }], body(item) })：模板提供分区与条目正文；
+  // 共识区与候选共识由这里统一放在最前，模板的分区不含 kind 为 consensus 的条目。
   function mount({ kind, sections, body }) {
-    const sheet = h('main', { class: 'sheet' }, sections.filter(section => section.items.length).map(section => h('section', { class: 'section', 'aria-label': section.title }, [
+    const candidates = data.items.filter(item => item.kind === 'consensus');
+    const all = [
+      ...(candidates.length ? [{ title: t('consensusCandidates'), itemLabel: t('statement'), items: candidates, body: consensusBody }] : []),
+      ...sections,
+    ];
+    const sheet = h('main', { class: 'sheet' }, [renderConsensus(), ...all.filter(section => section.items.length).map(section => h('section', { class: 'section', 'aria-label': section.title }, [
       h('h2', {}, [section.title, h('small', { text: `${section.items.length}` })]),
       h('div', { class: 'table' }, [
         h('div', { class: 'cols', 'aria-hidden': 'true' }, [
           h('span', { text: t('colId') }), h('span', { text: section.itemLabel ?? t('colItem') }), h('span', { class: 'c-flag', text: t('colFlag') }), h('span', { text: t('colDecision') }),
         ]),
-        section.items.map(item => renderRow(item, body)),
+        section.items.map(item => renderRow(item, section.body ?? body)),
       ]),
-    ])));
+    ]))]);
     document.body.replaceChildren(renderHead(kind), sheet, renderSign());
     subscribe(refresh);
     refresh([]);
@@ -408,5 +513,5 @@
 
   function subscribe(fn) { listeners.add(fn); }
 
-  window.DecisionForm = { data, t, h, facts, refs, tags, mount };
+  window.DecisionForm = { data, t, h, facts, refs, tags, alternatives, mount };
 })();

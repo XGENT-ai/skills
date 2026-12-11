@@ -58,6 +58,13 @@ RULE @request_contract:
          "验收写前提 → 动作 → 可观察结果及必要失败行为，并写验证方、环境或交付节点，可用具体示例",
          "优先级有影响与理由；提出方期望、接收方估计、明确承诺分开，不编造截止日"]
   MUST_NOT: [vague_acceptance, "把小请求扩成完整 PRD 或强制对方采用未达成一致的内部方案"]
+
+RULE @global_consensus:
+  MUST: ["CRD「全局共识」只收本方用户明确确认、约束全部请求的原则或知识：每条一句可判定的话，注明适用范围与来源；写入即为本 CR 全部需求、契约、Q&A 与答复的前提",
+         "新增或修改共识后回扫需求、契约、验收、Q&A 与本轮请求，冲突或含糊处改为与之一致的精确表述；来源 PRD 等上游文档的适用共识逐条继承并注明来源",
+         "对方在答复中对共识提出异议时按 Q&A 收敛，条目保留到本方用户决定修改或撤销；修改后正文同步，往返记录照常追加，不改写历史",
+         "无条目写「暂无」"]
+  MUST_NOT: "把单条请求的取舍、对方陈述或 agent 推断写成共识"
 ```
 
 ## 3. 明确本方立场，收敛 Q&A 与当前结论
@@ -153,7 +160,7 @@ RULE @response_history:
 ```formal
 REVIEW:
   CHECK: [@role_routing, @collaboration_scope, @source_fidelity, @stable_identifiers,
-          @request_contract, @requester_position, @own_conclusion, @negotiation_convergence,
+          @request_contract, @global_consensus, @requester_position, @own_conclusion, @negotiation_convergence,
           @current_view, @handoff_version, @merge_return,
           @missing_versions, @response_history]
   ALSO: ["核对本次改动及关联位置，编号唯一、引用和相对链接可达，无未答项、部分接受、冲突或时间条件丢失",
