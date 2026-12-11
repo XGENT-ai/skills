@@ -80,7 +80,7 @@ Phoenix UI 适用于独立网站、应用和嵌入式界面等 UI 项目。`phoe
 | [dev-plan](skills/dev-plan/SKILL.md) | 基于需求、仓库规则与代码事实撰写或评审可执行计划，明确开发对象、排除与外部前置；CR 来源可追溯，对应请求完成后回写答复，支持跨对话续做 |
 | [discuss-dev-plan](skills/discuss-dev-plan/SKILL.md) | 找出开发计划中影响实现的关键技术决策（架构、技术路线、选型），查证后给方案与推荐，用 Ask User 类工具逐项讨论，结论回改计划并存 decisions；外部依赖缺口转 resolve-blocked |
 | [spec-human-decision](skills/spec-human-decision/SKILL.md) | 用本地 HTML 表单确认 PRD/CRD 功能或开发计划的架构与功能取舍；修订稿下一轮再确认，按结果修订文档，完成后保存一份 HTML 决策终稿，可经用户确认提交为 SPMS 报告 |
-| [test-plan](skills/test-plan/SKILL.md) | 从需求与验收标准生成测试用例，覆盖正常、边界、权限和并发场景，可按授权写入 SPMS |
+| [test-plan](skills/test-plan/SKILL.md) | 从验收标准设计连续用户任务和传统用例，覆盖正常、边界、权限、并发；按授权写 SPMS 草稿，交接执行入口但不运行 |
 | [story-points](skills/story-points/SKILL.md) | 按客观因子估算故事点，回写 SPMS 规划点数并复核 Sprint 容量 |
 | [review-prd](skills/review-prd/SKILL.md) | 核实代码现状，评审产品价值、体验、AI、SMAR、UAT 与分期终验，默认将完整报告落盘并回读核验 |
 | [review-dev-plan](skills/review-dev-plan/SKILL.md) | 评审开发计划是否与代码事实吻合、架构与技术路线是否先进可持续而非补丁凑合，输出评审报告 |
