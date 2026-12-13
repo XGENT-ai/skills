@@ -35,6 +35,12 @@ RULE @prd_claim_evidence:
          "指出真实增量与前置，不把当前实现固化为需求"]
   MUST_NOT: ["因新能力尚未实现报缺陷", "因代码当前行为禁止产品演进"]
 
+RULE @prd_global_consensus:
+  WHEN: "PRD 或其上游材料含「全局共识」"
+  MUST: ["把共识当作审查前提：目标、场景、需求、验收、UAT 或分期与之冲突、表述含糊到可读出违背共识的意思，对本方已生效的上游适用共识未继承/被弱化，或把对方未获本方接受的共识当作前提时，报为问题并指向应修订的正文",
+         "共识本身与代码事实、用户约束或其他共识冲突时，列为需用户裁定的问题，不在报告中自行改写或撤销共识"]
+  MUST_NOT: "因缺少全局共识一节而报缺陷"
+
 RULE @prd_product_boundary:
   MUST: ["审 what / why / 怎样算完成，以及旅程、信息层级、视觉与 AI 产品行为；内部架构、表结构、端点、模型/算法选型、技术里程碑交开发计划",
          "UAT 定角色/场景/预期状态/判据，测试脚本、造数、故障注入、工具和 TC 创建交测试计划",
@@ -105,7 +111,7 @@ RULE @prd_review_resources:
 
 ```text
 你负责 {facts/product/experience/acceptance}，只读评审，不实现、不改稿、不继续派生 agent。
-用户目标及范围：{原始要求、排除、已有产品决定}
+用户目标及范围：{原始要求、排除、全局共识、已有产品决定}
 PRD 与基线：{PRD 绝对路径及版本；代码仓根、commit/dirty、日期}
 必读：{本 SKILL.md、report-contract.md、review-lenses.md 对应节的绝对路径}
 相关材料：{规则、产品/设计上下文、已知代码入口、关联 PRD/需求的实际位置}
@@ -146,7 +152,7 @@ RULE @prd_report_failure:
   MUST: "明确报告未落盘、原因与目标路径，聊天保留完整内容，将保存标未完成，不链接不存在产物"
 
 REVIEW:
-  CHECK: [@prd_default_delivery, @prd_review_scope, @prd_claim_evidence, @prd_product_boundary,
+  CHECK: [@prd_default_delivery, @prd_review_scope, @prd_claim_evidence, @prd_global_consensus, @prd_product_boundary,
           @prd_re_review, @prd_review_scheduling, @prd_review_resources, @prd_adjudication,
           @prd_report_delivery, @prd_report_limits, @prd_report_failure]
   ALSO: ["结论和证据等级一致，报告合同字段齐全；自定义章节、无 TC 或未录入 SPMS 未被误判为缺陷"]

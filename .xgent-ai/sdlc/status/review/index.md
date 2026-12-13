@@ -9,6 +9,7 @@
 | 084692d9-9a11-4b0c-b48b-51343f62ab22 | [ELINTP-VISUALS P1 开发计划评审](../../../../docs/plan/ELINTP-VISUALS-P1.review.md) | [状态](084692d9-9a11-4b0c-b48b-51343f62ab22.md) | 活动 |
 | 0e6da67f-037c-46a7-9cdb-52af9ead3ee9 | [ELINTP-VISUALS P2 R1代码评审](../../../../docs/plan/ELINTP-VISUALS-P2.code-review.md) | [状态](0e6da67f-037c-46a7-9cdb-52af9ead3ee9.md) | 活动 |
 | 1012ce80-e25c-4d14-9f91-60e2342882b1 | [Phoenix UI 借鉴 hallmark R2代码修复效果复审](../../../../docs/plan/phoenix-ui-hallmark.code-review.r2.md) | [状态](1012ce80-e25c-4d14-9f91-60e2342882b1.md) | 活动 |
+| 103dbed1-2e52-40d8-8bbd-0250b6662a76 | [未提交变更代码复审 R2 · 人工决策表单与全局共识](../../../../docs/reviews/uncommitted.code-review.2026-12-11.md) | [状态](103dbed1-2e52-40d8-8bbd-0250b6662a76.md) | 活动 |
 | 152a12f9-044f-4063-91bc-0dbb63c482ad | [Phoenix Diagram P3 开发计划评审](../../../../docs/plan/PHOENIX-DIAGRAM-P3.review.md) | [状态](152a12f9-044f-4063-91bc-0dbb63c482ad.md) | 活动 |
 | 1c63230f-fd63-450c-8321-a8e6f6abf4ed | [Phoenix UI 预览素材与交付图片处理 P3 开发计划完整评审](../../../../docs/plan/PHOENIX-UI-EVIDENCE-CRAFT-P3.review.md) | [状态](1c63230f-fd63-450c-8321-a8e6f6abf4ed.md) | 活动 |
 | 1e32f818-3bfe-4e1b-9bc3-18cc065b47cc | [Phoenix Diagram P2 R3代码修复效果复审](../../../../docs/plan/PHOENIX-DIAGRAM-P2.code-review.r3.md) | [状态](1e32f818-3bfe-4e1b-9bc3-18cc065b47cc.md) | 活动 |
@@ -74,6 +75,7 @@
 | 9e9fcce8-80d6-4919-a457-a7b1b44f425b | [ELINTP-VISUALS P4 gaps R1 UI 验收评审](../../../../docs/plan/ELINTP-VISUALS-P4-gaps.ui-review.md) | [状态](9e9fcce8-80d6-4919-a457-a7b1b44f425b.md) | 活动 |
 | 9f4a011b-28bc-4625-aabb-3ffdb62236db | [ELINTP-VISUALS P4 PRD交付覆盖核查](../../../../docs/plan/ELINTP-VISUALS-P4.prd-dev-gaps.md) | [状态](9f4a011b-28bc-4625-aabb-3ffdb62236db.md) | 活动 |
 | a4854575-22d9-44f0-89c0-8c6ffbbc2980 | [ELINTP-VISUALS P4 gaps 开发计划评审](../../../../docs/plan/ELINTP-VISUALS-P4-gaps.review.md) | [状态](a4854575-22d9-44f0-89c0-8c6ffbbc2980.md) | 活动 |
+| a4a30f33-67a3-4728-a169-29378456d9d9 | [未提交变更代码评审 · 人工决策表单与全局共识](../../../../docs/reviews/uncommitted.code-review.md) | [状态](a4a30f33-67a3-4728-a169-29378456d9d9.md) | 活动 |
 | a5feaee3-bf79-4dc2-a83a-9bbdcfed8d9c | [Phoenix UI 取证与盲测走查 P1 R2代码修复效果复审](../../../../docs/plan/PHOENIX-UI-EVIDENCE-CRAFT-P1.code-review.r2.md) | [状态](a5feaee3-bf79-4dc2-a83a-9bbdcfed8d9c.md) | 活动 |
 | a8a28d1b-313e-4778-8c24-e71ae7a63579 | [Phoenix Diagram P2 R2代码修复效果复审](../../../../docs/plan/PHOENIX-DIAGRAM-P2.code-review.r2.md) | [状态](a8a28d1b-313e-4778-8c24-e71ae7a63579.md) | 活动 |
 | a9c97086-4689-4153-9e84-0b77207f5043 | [Phoenix Diagram P2 R1代码评审](../../../../docs/plan/PHOENIX-DIAGRAM-P2.code-review.md) | [状态](a9c97086-4689-4153-9e84-0b77207f5043.md) | 活动 |

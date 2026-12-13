@@ -19,6 +19,7 @@
   声明本 App 的身份空间范围；不创建托管 profile/client、不授额度，也不是成员的 publicClient。
   顾客/学生认证与生命周期按 [终端用户接入](end-users.md) 配置；endusers.* 等服务权限经特权审批申请。
 - 服务态与计量：`usageReporter`（true ⇒ SA 得 `client_credentials` + `usage.report`）、`serviceScopes`（服务态 scope；SERVICE_ONLY **永拒**）、`privilegedServiceScopes`（SERVICE_ONLY 的**申请**：`[{scope, reason}]`，reason 必填，最高治理档、审批逐条确认后授予）、`usageMetrics`（用量指标声明：key 前缀必须=listingKey、金额单位不开放；治理档，批准后 ingest 才认这些 key）
+  - 可选后台集成：在支持可选服务授权的门户上，调用方可单独申请外部 listing 已声明的具体 `serviceScopes`，无需 `dependencies` 或 `exchangeTargets`。声明须审批；目标未在本租户启用、安装权限收窄或撤回声明时，重签不会得到相应权限。不自动安装目标、不建立用户同意。
 - 部署/运维：`requiredEnvNotes`（`{ 键名: 说明 }`，给 `requiredEnv` 里需要解释的键写一句给审批人看的话，≤200 字；纯展示、自动档）、`requiredEnv`（部署所需 env 的**键名**清单，值永远由平台配；元素可写 `{ key, renamedFrom }` 表达改名，或加 `generate` 声明独立密钥规格，见 §3.1。键名、改名或生成规格一变提案转入「发布审核」，且**批准前门户会核对实际来源，缺键拒绝生效**（`REQUIRED_ENV_MISSING`，提案留 pending））、`deployDescriptor`（`image` 归自动档、`hostPort` 归平台不算变更，**其余一切属治理档**）、`deployRequirements`（后端要跑在**什么样的机器**上：`{region?, size?, gpu?, network?}`，只写**名字与档位**，网段/IP/URL 提交即拒；批准时按目标环境**当时**的资源池逐维匹配，不满足则拒绝生效、提案留待审，通过则把首次落点固定住；需要 `deployDescriptor`）、`requiredServices`（具名服务按 `(kind, name)` 核对本环境登记）。只需一个 PostgreSQL 库时，在 `requiredEnv` 声明 `<PREFIX>_DATABASE_URL`，不点名品牌实例；审批选档案和旧清单迁移见[交付与环境供给](external-delivery.md#postgresql实例由平台分配)。
 
 ⚠️ **`deployDescriptor.hostPort`（宿主机发布口）不归 App 定**：它是部署环境相关的事实——同一份 manifest 会发到一盒与好几套生产门户，各自端口地貌不同，而 App 团队看不见目标机器上谁占了什么。规则三句话：**首次注册**当建议值采纳（撞了自动退让到平台端口池 20000–20999，**不会因此拒掉注册**）；**listing 已存在则一律忽略**（那个口是在跑的容器发布出来的口，网关按部署记录路由到它）；发布响应的 `warnings` 会说明实际是哪个口。App 只管 `port`（容器内监听口，约定 8080）。
@@ -435,7 +436,6 @@ curl -X POST http://localhost/svc/<key>/v1/...   # 缺/错 token → 401/403（�
 | 受门路由 503 | 门户三变量（自省地址/SA id/secret）配置不全 |
 | `db:seed`/`bun --filter @xgent/<别的 App>` 报 `no packages matched the filter` | **刻意的**：一盒只带四个基础 App，其余 workspace 已删。仅首次空库用 `db:seed:onebox`，升级不播种（§4.3） |
 | 读写文件 502 / 503 | 502：`files` 后端没起（`--profile app-files` + `db:files:migrate`）；503 多半是 `FILES_SA_CLIENT_SECRET` 与种子里的 SA secret 不等值（自省回 `SECRET_INVALID`） |
-| `git` 连 Gitea/GitHub 报 `HOST_NOT_ALLOWED` | `GIT_ALLOWED_HOSTS` 非空时只放行名单内主机，把目标 hostname 补进去或留空；留空时只有 `NODE_ENV=production` 才拒环回与私网，一盒 `init` 写的是 `development`。连本机 Gitea 用 `host.docker.internal`，容器里的 `localhost` 是容器自己 |
 | 视频海报/网格缩略图不出 | 一盒没装 ffmpeg，`PREVIEW_MEDIA_CONVERTER_URL` 应留空（§4.1）；其余预览不受影响 |
 | 起了一盒把另一套栈的容器停了 | `COMPOSE_PROJECT_NAME` 没改（§4.2） |
 

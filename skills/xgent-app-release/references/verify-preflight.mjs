@@ -82,7 +82,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       ["schema route conflict", {scopes:["demo.read"],adminPages:{tenant:{...schemaConfig,route:"/settings"}}}, false],
       ["schema unknown scope", {scopes:[],adminPages:{platform:schemaConfig}}, false],
       ["service iframe rejected", {type:"service",adminPages:{tenant:{route:"/settings",label:"设置"}}}, false],
-      ["skills protocol", {type:"micro",scopes:["demo.read","demo.admin"],tenantConfig:{protocol:"skills-settings-v1",label:"设置",path:"/v1/settings",scopes:["demo.read","demo.admin"]}}, true],
+      ["legacy settings protocol rejected", {type:"micro",scopes:["demo.read","demo.admin"],tenantConfig:{protocol:"skills-settings-v1",label:"设置",path:"/v1/settings",scopes:["demo.read","demo.admin"]}}, false],
       ["tenant config bad scope", {type:"service",scopes:["demo.read"],tenantConfig:{label:"设置",path:"/v2/policy",scopes:["demo.write"],schema:{type:"object",properties:{wait:{type:"integer",title:"等待"}}}}}, false],
       ["tenant config escape", {type:"service",scopes:["demo.read"],tenantConfig:{label:"设置",path:"//evil.example",scopes:["demo.read"],schema:{type:"object",properties:{wait:{type:"integer",title:"等待"}}}}}, false],
     ]) {

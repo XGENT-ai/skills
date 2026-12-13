@@ -65,7 +65,7 @@ description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、i
 
 - Bun/TypeScript 资源后端用 `@xgent/portal-server-sdk` 统一自省与鉴权缓存。App 只接存储适配器，不另缓存鉴权结果；按 [缓存规则](references/integration-contract.md#33-app-后端鉴权缓存) 选择默认短缓存、可信 Redis 版本校验或严格自省。每个请求仍执行四道闸；前端 ACL 只控制展示。
 - **micro App 自带完整导航**：`navItems` 只是交给租户管理员挑选、提升到门户左侧导航的快捷方式候选，安装后默认全部关闭，很多租户不会开启。用户常从应用中心或启动器进入 App 首页，此时 `init.route` 为空。因此每个用户页面都要能从 App 自己的侧栏、顶栏或页内链接到达，不能用 navItems 代替菜单，否则页面会没有入口。详见 [微应用开发](references/micro-app.md#设计红线平台一致性)。
-- `@xgent/*` 从平台私有 npm 安装，不 vendor、不以 file/link/tar 顶替；安装步骤读 `xgent-app-release` 的 `references/private-npm.md`。缺凭证时获取开发者配置，不能改写 SDK 来绕过安装。
+- **本地开发安装 `@xgent/*`**：缺少 `XGENT_NPM_REGISTRY` 或私有仓访问失败时，直接读 [平台私有 npm 安装](../xgent-app-release/references/private-npm.md)，不必等到发版。按文档获取开发者配置后，`npm-token.mjs` 用 App 发布令牌向门户换取只读 npm 令牌，并导出门户返回的 `XGENT_NPM_REGISTRY`，不要猜仓库地址。不 vendor、不以 file/link/tar 顶替，也不改写 SDK 来绕过安装。
 - `/health` 按 [健康契约](references/health-contract.md) 验证平铺/信封与依赖故障。业务接口使用门户响应信封，数据不存在不返回路由 404。
 - 独立 App 本地联调复用 `portal-dev-setup` 的共享 onebox；仓内开发用 `bun run dev:all`，不要混连。**更新一盒不是重置**：原地升级，保留数据卷、租户身份、配置和密钥；已有 LLM 渠道要在原租户验证仍可调用。不能保留时先停下说明备份或迁移方案，未经明确同意不清数据。见[一盒升级](references/registration-and-onebox.md#4-一盒联调流程)。
 - 验收跟随本次改动：后端验证真实授权、租户隔离与业务结果；UI 从门户宿主进入真实浏览器验证主路径和关键边界；配置保存后读回并核对实际执行，不能只证明表单能显示。

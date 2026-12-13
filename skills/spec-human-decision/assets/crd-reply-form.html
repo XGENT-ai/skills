@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRD 答复确认单</title>
+<style>
+/*__FORM_CSS__*/
+</style>
+</head>
+<body>
+<noscript>此页面需要启用 JavaScript。</noscript>
+<script type="application/json" id="form-data" data-version="__FORM_VERSION__">__FORM_DATA__</script>
+<script>
+/*__FORM_CORE__*/
+</script>
+<script>
+// CRD 接收方答复：对方请求、本方答复立场与依据、本方代码动作；有方案比较时可改选列出的方案。
+(() => {
+  const { data, t, h, facts, refs, alternatives, mount } = window.DecisionForm;
+  document.title = `${data.title} · ${t('kindReply')}`;
+  mount({
+    kind: 'kindReply',
+    sections: [{ title: t('replies'), items: data.items.filter(item => item.kind !== 'consensus') }],
+    body: item => [
+      h('h3', { id: `title-${item.id}` }, item.title),
+      facts([
+        [t('request'), item.request],
+        [t('stance'), h('span', { class: 'choice-line', text: item.stance })],
+        [t('basis'), item.why],
+        [t('alternatives'), alternatives(item.alternatives)],
+        [t('codeAction'), item.codeAction],
+        ...(item.details ?? []).map(detail => [detail.label, detail.text]),
+        [t('impact'), item.impact],
+        [t('dependsOn'), refs(item.dependsOn)],
+      ]),
+    ],
+  });
+})();
+</script>
+</body>
+</html>

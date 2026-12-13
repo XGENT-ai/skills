@@ -28,7 +28,8 @@ RULE @review_standard:
   MUST_NOT: finding_count_as_quality_metric
 
 RULE @review_boundary:
-  MUST: code_and_plan_read_only_by_default
+  MUST: [code_and_plan_read_only_by_default,
+         "计划只按 @execution_status 改顶部执行状态一行"]
   MUST_NOT: [automatic_repairs, automatic_plan_progress_updates, automatic_commits,
              automatic_pr_comments, automatic_pr_approval]
 
@@ -52,6 +53,7 @@ WORKFLOW @review_code:
        obtain_missing_evidence_within_review_boundary_before_adjudication,
        adjudicate_and_recheck_snapshot_consistency,
        write_and_reread_complete_report_unless_chat_only,
+       update_plan_execution_status_per_rule,
        write_registered_project_status_after_primary_artifact_delivery_when_allowed,
        deliver_verdict_report_link_and_next_step_commands]
   OUTPUT: code_change_review_report
@@ -338,7 +340,7 @@ OUTPUT:
 
 REVIEW:
   CHECK: [@new_finding_admission, @fr_before_nfr, @change_burden, @evidence_ownership, @plan_completion_gate, @recheck_coverage, @snapshot_consistency,
-          @complete_report, @report_persistence]
+          @complete_report, @report_persistence, @execution_status]
   ALSO: [coverage_disclosure, evidence_traceability, actual_report_links]
   EXPOSE: on_issue
 ```
@@ -387,8 +389,18 @@ RULE @needs_evidence_next:
 RULE @explicit_waiver:
   WHEN: user_explicitly_waives_remaining_issues_for_current_period_at_invocation_or_after_review
   MUST: [append_contract_waiver_record_to_current_report_and_reread,
-         give_passed_next_steps]
+         "按 @execution_status 更新执行状态", give_passed_next_steps]
   MUST_NOT: waiver_described_as_repaired
+
+RULE @execution_status:
+  WHEN: "@plan_completion_gate 适用，且报告已落盘或豁免已记录"
+  MUST: |
+    完成核对确认整份计划全部完成时，回写计划顶部「执行状态」：验收判定为
+    「通过验收」或「用户豁免通过」写 Review Passed，其他判定写 In Review；
+    值不变则不写。完成核对未通过时不改。只改这一行，旧计划缺该行时在
+    「计划状态」行后补一行；不提交，最终回复说明执行状态的前后值。
+  MUST_NOT: ["用户限定里程碑、commit/range 或文件子集时修改执行状态",
+             "仅聊天或不写文件时修改计划"]
 ```
 
 调用示例（自然语言参数，不要求专用解析器）：

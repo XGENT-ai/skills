@@ -11,6 +11,7 @@ SKILL = ROOT / "skills/dev-plan"
 PLAN = """# 编辑标题
 
 > **计划状态：Ready**
+> **执行状态：New**
 > 调查基线：2026-10-06 · abc123 · clean。
 > 需求来源：用户需求，无 PRD。
 
@@ -192,6 +193,10 @@ UI 使用 <select> 和 `Array<T>`，文案支持 `a \| b`。
         self.run_check(PLAN.replace("调查基线", "其他字段"), 1, "缺少或未填：调查基线")
         self.run_check(PLAN.replace("2026-10-06 · abc123 · clean", "TBD"), 1, "缺少或未填：调查基线")
         self.run_check(PLAN.replace("Ready", "Completed"), 1, "计划状态无效")
+
+    def test_execution_status_must_be_known_but_may_be_missing(self):
+        self.run_check(PLAN.replace("执行状态：New", "执行状态：Done"), 1, "执行状态无效")
+        self.run_check(PLAN.replace("> **执行状态：New**\n", ""), 0, "缺少或未填：执行状态")
 
     def test_missing_requirement_source_only_warns(self):
         self.run_check(PLAN.replace("> 需求来源：用户需求，无 PRD。\n", ""), 0, "WARN: ")

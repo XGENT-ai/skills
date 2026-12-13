@@ -4,8 +4,8 @@
 > `<portal-origin>` 指门户公开源（与 `PORTAL_BASE_URL` 相同，客户端用）；`<API_BASE_URL>` 是后端拿到的
 > 内部门户 API 地址（服务端调用用）；`<key>` 指你的 listingKey。
 
-本文只讲门户成员 `kind=user`。顾客、学生等 `kind=enduser` 使用独立的
-[终端用户认证协议](end-user-auth.md)，不能套用下面的成员 OAuth、席位、角色或推送设备接口。
+客户端登录部分只讲门户成员 `kind=user`。顾客、学生等 `kind=enduser` 使用独立的
+[终端用户认证协议](end-user-auth.md)，不能套用下面的成员 OAuth、席位、角色或推送设备接口。§4 的查询、协同退出与安装事件流由 App 后端调用，不需要成员登录。
 
 原生客户端是**你这个 App 的另一种前端**：它拿到的是和 iframe 前端同一种用户态 TDT，打你
 后端的 `/svc/<key>/…`，后端照常走四道闸（[integration-contract.md](integration-contract.md) §3）。
@@ -202,13 +202,18 @@ POST <API_BASE_URL>/api/v1/acl/check
 
 ### 4.2 事件推送 ❌（成员事件）
 
-门户**不推送**成员加入、移出、停用事件，也没有 `app.installed` 事件。现有的推送只有：
+门户**不推送**成员加入、移出、停用事件。租户管理员配置的 App webhook 事件仅 `app.enabled` / `app.disabled` / `app.uninstalled` / `consent.granted` / `consent.revoked`，没有 `app.installed` webhook。它**无签名、不重试、5 s 超时、payload 不含租户 id**，只能当提示，不能据此做授权或历史判定；安装变化读 [安装事件流](#44-app-安装事件流)。平台业务事件总线由 App 发布、App 订阅，门户不往里发成员事实。
 
-- 租户管理员在 App 配置里填的 webhook 地址，事件仅 `app.enabled` / `app.disabled` / `app.uninstalled` /
-  `consent.granted` / `consent.revoked`：**无签名、不重试、5 s 超时、payload 不含租户 id**，只能当提示，
-  不能据此做授权决定。
-- App 卸载协调是**拉取式**：App 轮询待处理的卸载操作，门户不回调 App 的地址。
-- 平台业务事件总线由 App 发布、App 订阅，门户自己不往里发成员事实。
+#### 4.2.1 协同退出（拉取式卸载）
+
+只有卸载前需要 App 冻结新增业务并结清责任时，才在 `app.manifest.json` 声明 `"lifecycle": { "protocolVersion": 1, "uninstall": "coordinated" }`，经发布审批生效。已纳入协同退出的安装不能因撤回声明解除保护；直接卸载会回 `APP_EXIT_REQUIRED`，停用仍可按普通路径执行。仅用安装代次或读事件流不需要这项声明。
+
+App 后端经 `privilegedServiceScopes` 申请 `app.lifecycle.manage`，审批授予后按以下顺序处理；平台不为协同退出回调 App 的 URL：
+
+1. **发现租户**：`POST /api/app-lifecycle/pending-tenants`，`Authorization: Basic base64(<clientId>:<secret>)`，JSON `{ cursor?, limit? }`（默认 500，最大 2000）。响应 `data: { listingKey, tenantIds, nextCursor }`，受服务账号租户策略约束。带 `nextCursor` 翻页直到为 `null`，下一轮从头扫。它能发现本地还没有业务记录的租户，不返回操作明细。
+2. **列出并认领**：按租户[换服务态 TDT](service-tokens.md#4-服务账号m2m)，确认返回 scope 含 `app.lifecycle.manage`，以下三个 `/api/v1` 端点用 `Authorization: Bearer <服务态 TDT>`，租户与 App 由票决定。`GET /api/v1/app-lifecycle/operations?limit=…&cursor=…` 返回 `data: { items, nextCursor }`（每页 1–200，默认 50），含未终结和已终结但未 ack 的操作。对待处理操作调用 `POST /api/v1/app-lifecycle/operations/:id/claim`，JSON `{ expectedRevision, installationRevision? }`，`expectedRevision` 取操作的 `revision`。响应 `data: { operation, receiptToken, receiptExpiresAt }`；先持久保存回执凭据（有效 30 天）。回包丢失时，在 `committing` 前用最新 `revision` 重新认领，旧凭据随之作废；已终局也不能认领。
+3. **冻结并回报**：App 在自己的库里持久化该操作的冻结编号，挡住新增承诺，然后 `POST /api/v1/app-lifecycle/operations/:id/report`，JSON `{ reportRevision, fenceRef, phase, responsibilities?, installationRevision? }`，返回更新后的操作。`reportRevision` 必须递增，`fenceRef` 不可换；`phase` 可报 `draining`、`blocked`、`ready`，或在管理员请求取消并解除原冻结后报 `cancelled`。责任摘要的字段和校验见门户在线 `/admin/api-docs` 的 `/report`；`ready` 要求未结责任归零且回执凭据仍有效，冻结不能靠超时解除。`app.lifecycle.manage` 不含卸载权，只有管理员能发起和最终提交。
+4. **确认终局**：用已持久保存的凭据轮询 `GET /api/public/app-exit-receipts/:id`，`Authorization: XGent-Exit-Receipt <receiptToken>`，不需要服务票，卸载后也能读。`data` 含 `id`、`appKey`、`installationRevision`、`phase`、`finalizedAt`、`acknowledged`。处理 `completed` 或 `cancelled` 后，用同一凭据 `POST /api/public/app-exit-receipts/:id/ack`；成功返回 `acknowledged: true`。ack 只确认收到，不阻塞卸载完成，重装也不等 ack；有未终结的操作时重装返回 `APP_EXIT_CONFLICT`。
 
 ### 4.3 推荐组合
 
@@ -217,3 +222,28 @@ POST <API_BASE_URL>/api/v1/acl/check
 | 用户请求的实时授权 | 每请求自省（§3），这就是唯一权威 |
 | 后台任务要对某人做事（推送、定时任务、代发通知） | 动作前 `acl/check` 现查该用户 |
 | 清理离职者在本 App 的数据 | 逐租户定期拉 `directory/users` 与本地出现过的 user id 比对；**只用来清理，不把通讯录镜像进自己库**当选人数据源（选人用门户的选人组件） |
+
+### 4.4 App 安装事件流
+
+App 后端用绑定自己 listingKey 的服务账号直接请求门户 API，**不先换租户服务票**。服务账号须具备 `client_credentials` 能力并显式配置租户访问策略；`app.lifecycle.manage` 通过清单 `privilegedServiceScopes` 申请，经审批授予。接口只返回该账号所属 App、有效租户范围内的事件：`allowlist` 限名单内，账号若绑定到单一租户，还要与该租户取交集。不按当前是否启用或是否能签票过滤，已停用、卸载租户的事件仍可读。
+
+```text
+POST <API_BASE_URL>/api/app-lifecycle/installation-events
+  Authorization: Basic base64(<clientId>:<secret>)
+  Content-Type: application/json
+  body: { cursor?: string, limit?: number }   # 首次传 {}；limit 为 1–500 的整数，默认 200
+→ 200 { ok: true, data: {
+    listingKey,
+    events: [{ position, tenantId, installationId, installationRevision, event, effectiveAt }],
+    nextCursor, hasMore, coveredThrough
+  } }
+```
+
+缺 Basic 返回 HTTP 401 `UNAUTHENTICATED`；服务账号验证失败沿用既有业务错误（如 `SERVICE_ACCOUNT_NOT_FOUND`、`SECRET_INVALID`、账号停用时的 `CAPABILITY_NOT_GRANTED`）；凭证验证通过但账号无归属 App、无 `client_credentials` 能力或未授 `app.lifecycle.manage` 时返回 HTTP 403 `FORBIDDEN`。游标与当前调用范围不符返回 HTTP 200 + `VALIDATION_FAILED`。
+
+- **事件**：`installed`（首次安装或重装）、`enabled`、`disabled`、`uninstalled`。只记录市场主安装；租户自建同名 App、非市场来源的历史安装和伴随客户端不在流中；租户强删不记事件。`installationId` 和 `installationRevision` 对应[服务票自省的安装标识](service-tokens.md#41-用安装代次使旧链接失效)。
+- **位置与时间**：按提交后的事件位置升序返回；`position` 是文本，每条事件只占一个位置，之后可见的事件不会插入旧位置。`effectiveAt` 是状态写入数据库、取得事件锁后记录的 UTC 时刻，精确到微秒；不是事务起点，也不是调用方收到响应的时间。事件提交后才可读；时间随位置单调不减（以数据库时钟不回拨为前提）。
+- **翻页与重试**：`nextCursor` 当作不透明字符串。非空页用本页末事件作续读点；空页原样返回请求的游标（没传则为 `null`），不推进。先按返回顺序处理事件并以 `position` 幂等去重，再用 `nextCursor` 继续拉到 `hasMore: false`，保存检查点供下次轮询。旧检查点重试会重放后续事件，不保证端到端恰好一次。游标绑定 App 与租户范围；白名单变化使旧游标返回 `VALIDATION_FAILED`，此时不带游标从头读，按 `position` 去重，并重新取得当前范围的覆盖时点。
+- **覆盖时点**：非末页 `coveredThrough` 为 `null`；末页（含空页）返回门户 UTC 时刻，精确到微秒。从同一检查点一路读到末页，加上已处理到检查点的历史，调用范围内 `effectiveAt ≤ coveredThrough` 的所有事件均已返回，此后不会再补出这些时刻的事件。空轮询也能推进覆盖时点，不改变游标。流从平台迁移上线后记账，不回填；没有足够事件确定状态的历史区间仍是未知，不能用当前签票状态反推区间起止。
+
+**判定定时动作是否到点于停用期间**：以门户提供的 `scheduledFor` 为时刻 `t`。先拉到末页并确认 `coveredThrough ≥ t`；不足就继续轮询，不能据此发出或判定取消。再找该租户 `effectiveAt ≤ t` 的最后一条事件（时间相同时按位置顺序）：`disabled` / `uninstalled` 表示当时不可运行，`installed` / `enabled` 表示当时启用。没有足够历史就保持未知；不要用 App 主机时钟或 webhook 到达时间替代门户时间。重新启用后的任务重建见 [Scheduler](open-api-and-extensions.md#5-计划任务scheduler)。

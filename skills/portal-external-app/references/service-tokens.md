@@ -30,6 +30,24 @@ POST /api/tokens/service
 
 绑定 App 的服务账号要求该 App 在该租户已安装且启用，否则 `APP_NOT_INSTALLED` / `APP_DISABLED`。
 
+### 4.1 用安装代次使旧链接失效
+
+App 后端用绑定自身 listingKey 的服务账号，按上面的 `/api/tokens/service` 为链接所属租户签服务票，再用具有 `token.introspect` 能力的服务账号自省该票：
+
+```
+POST /api/tokens/introspect
+  Authorization: Basic base64(<clientId>:<secret>)
+  Content-Type: application/json
+  body: { "token": "<access_token>" }
+→ 200 { ok: true, data: { active: true, kind: "service", tenant_id, azp, installation_id, installation_revision, ... } }
+```
+
+自省返回该租户中服务账号所属 App 的**当前主安装**，不是原生等伴随客户端：`installation_id` 是安装 ID（UUID），`installation_revision` 是整数代次。重装时安装 ID 可保持不变、代次加 1；停用再启用不改变代次。这两个字段从自省读，不从签票响应、JWT 或 `acl/check` 取。
+
+签发公开链接时，把链接绑定到租户与 `(installation_id, installation_revision)`。打开时，服务端按链接记录的租户重新签票并实时自省，确认 `ok: true`、`active: true`、`kind: "service"`、`tenant_id` 为该租户、`azp` 为本 App，再比较这对字段；两值都相同才通过安装检查。卸载期间签票回 `APP_NOT_INSTALLED`，停用期间回 `APP_DISABLED`，均不展示内容；重装后虽能签票，旧链接也因代次不同不再有效。自省失败或缺字段时不能放行。不要缓存安装校验结果来做这道实时检查。
+
+签票和自省只给当前状态；历史转换另读 [App 安装事件流](native-clients.md#44-app-安装事件流)。
+
 ## 5. 宿主代理与管理控制面
 
 `sdk.callService` 不替代后端四道闸。管理配置优先使用 [配置分层](config-placement.md) 中的 `adminPages` / `tenantConfig`；旧 files-token / llm-gateway-token 等按 App 签票端点只供既有配置页，不作为新 App 模板。

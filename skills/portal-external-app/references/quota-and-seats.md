@@ -25,7 +25,7 @@
 | | 用在哪 | 谁收口 |
 | --- | --- | --- |
 | `seatBased: true` | 计「门户成员」用不用得了这个 App | **门户**。TDT 签发时就拦：无席位 ⇒ `SEAT_REQUIRED`，App 侧零代码 |
-| `seatRoles: ["teacher","student"]` | App **自管账号/资源**（学校管理 `lms-school` 的师生号那类） | **App 自己**。门户只发数，不拦对方的建号请求 |
+| `seatRoles: ["teacher","student"]` | App **自管账号/资源**（例如 App 自己开的师生账号） | **App 自己**。门户只发数，不拦对方的建号请求 |
 
 要平台在执行前原子预留、扣减并记账（并发不超卖、已用由平台维护），或要按套餐开关功能、按日计次，
 用另一套机制：**权益（`entitlements`）**，见 §9。
@@ -101,7 +101,7 @@ body { roles: ["service","node"] }
 
 平台不掌握 `seatRoles` 的占用数（收口在 App 侧），所以「已用」来自 App 自己上报的日快照：
 metricKey 约定 `<listingKey>.<role>-seats.allocated`（`latestRoleAllocated` 读最近一天）。
-学校管理（`lms-school`）先例每个 role 报两条（`allocated` + `available`），两个 role 共 4 条。
+建议每个 role 报两条（`allocated` + `available`），两个 role 共 4 条。
 
 ⚠️ **硬门：一条坏记录拒收整批。** metricKey **未注册**、指标不属于上报者 azp 的命名空间、
 日期/数值/维度非法……任一条不合格，上报接口就回 `ok: true` 但 `upserted: 0`，`rejected` 逐条列出

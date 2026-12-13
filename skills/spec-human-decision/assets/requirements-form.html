@@ -12,7 +12,7 @@
 </head>
 <body>
 <noscript>此页面需要启用 JavaScript。</noscript>
-<script type="application/json" id="form-data">__FORM_DATA__</script>
+<script type="application/json" id="form-data" data-version="__FORM_VERSION__">__FORM_DATA__</script>
 <script>
 /*__FORM_CORE__*/
 </script>
@@ -23,7 +23,7 @@
   document.title = `${data.title} · ${t('kindRequirements')}`;
   mount({
     kind: 'kindRequirements',
-    sections: [{ title: t('features'), items: data.items }],
+    sections: [{ title: t('features'), items: data.items.filter(item => item.kind !== 'consensus') }],
     body: item => [
       h('h3', { id: `title-${item.id}` }, [item.title, tags([item.phase, item.priority])]),
       facts([

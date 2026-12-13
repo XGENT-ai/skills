@@ -34,8 +34,8 @@ REST 基址：去掉末尾 `/` 的 `PORTAL_BASE_URL` + `/svc/files/api/v1/files`
 - `dependencies`：安装你的 App 时先装 files；files 被卸载前会被你的依赖拦住。
 - 用户路径（SDK 或后端交换）：`exchangeTargets` 含 `files`，且 `scopes` 声明所需的 `files.*`。漏声明时 iframe 里 `sdk.files.*` 全部失败，不是 CORS 问题。
   `files.read` 读与列，`files.write` 上传/改名/删除/替换，`files.share` 只在要建分享链接时声明。scope 越少，授权屏越容易通过。
-- 服务账号路径：`serviceScopes` 写 `files.read` / `files.write`（要求 `files` 在 `dependencies` 或 `exchangeTargets` 里），且须声明 `serviceAccount`。
-  租户没装 files 时签出的服务态票不含 `files.*`；SA 未获授权时签发不报错，只返回更窄的 scope。用票前检查返回的 `scope`。
+- 服务账号路径：声明 `serviceAccount`，在 `serviceScopes` 申请实际需要的 `files.read` / `files.write`。上例同时使用安装依赖与用户交换。若文件服务仅是可选的后台集成，在支持可选服务授权的门户上，无须为此添加 `dependencies` 或 `exchangeTargets`。
+  可选授权只在该租户已启用 files 且其安装仍授予相应权限时签出；调用前检查返回的 `scope`。
 - 平台托管前端（`/apps/<key>/`）默认 `connect-src` 只有 `'self'` 与平台 CDN，不含对象存储源；图片/媒体可显示预签名 GET，
   但浏览器直传 PUT 要在 `embedCsp.connectSrc` 写目标环境存储的精确 HTTPS origin（禁止通配）。一盒把存储代理到门户同源，
   所以一盒能传、生产被 CSP 拦是这条漏声明。租户自配桶的源无法预先枚举，必须支持时改由后端走 `POST /content`。
