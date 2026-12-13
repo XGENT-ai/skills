@@ -2,6 +2,8 @@
 
 由改变本目录内容的执行者维护；不自列，不复制条目正文。
 
+- [915d6cae-7ace-423d-b86c-28cab8e5ffd0 · AI Native SDLC 项目报告](915d6cae-7ace-423d-b86c-28cab8e5ffd0.md)
+
 | 任务 ID | 名称 | 入口 |
 | --- | --- | --- |
 | 4dbef26f-467e-4869-90e3-28dbd68c8efc | 决策模型 skill 的供应商边界 | [记录](4dbef26f-467e-4869-90e3-28dbd68c8efc.md) |
