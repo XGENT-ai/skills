@@ -1,12 +1,14 @@
 ---
 name: crd
-description: "Draft or revise a cross-project CRD as requester; receivers use crd-respond. Not for Kubernetes, code review or implementation. Integrate replies, state the requester's position and put remaining asks in the CRD itself."
-when_to_use: "Ask another project for a change, revise an outgoing request, or continue Q&A after its reply."
+description: "Draft or revise a cross-project CRD as requester; receivers use crd-respond. Not for Kubernetes, code review or implementation. Issue decided requirements in one shot; negotiate only open items, with asks in the CRD."
+when_to_use: "Ask another project for a change, notify one or many apps of a decided remediation, migration or deprecation, revise an outgoing request, or continue Q&A after its reply."
 ---
 
 # crd · 提出方的跨项目协作需求文档
 
 CR（Change Request）的文档称为 CRD，承载协作需求、**Q&A 问答澄清**与回复历史。默认整份文档往返：提出方形成需求，接收方在文末追加答复并返回完整 CRD，提出方整合后续谈；独立消息是补充输入。
+
+**跨项目协作的目标是完成交付，不是完成沟通。** 本方能独立决定的事项，不为它制造对方的确认依赖。并非每条请求都要先达成一致：本方已定的整改、规范升级、平台迁移或接口废弃是**已定要求**，一次写全要求与验收，接收方直接承接实施、完成后回告；只有需要对方新增能力、改变其职责或共同设计契约的条目才**待协商**。
 
 ```formal
 INTENT:
@@ -25,6 +27,18 @@ RULE @collaboration_scope:
   MUST_NOT: [design_receiver_internal_implementation,
              "把写文档当作发送请求、接受需求或启动开发的授权",
              "未经用户另行明确授权，通过邮件、聊天工具或项目系统发送 CR"]
+
+RULE @collaboration_mode:
+  MUST: ["逐条判定性质：本方职责内已作出的平台/规范决定为已定要求；需对方新增能力、改变其职责或共同设计契约为待协商；同一 CR 可混合，一条待协商不把整份带入协商",
+         "已定要求一次写全：要求、可用的现有能力、适配规则、迁移顺序、验收条件及验证方式/环境、阻塞反馈方式和完成回告要求；它是要求，不是待对方接受的提议",
+         "已定要求只收实际阻塞：契约冲突、平台能力缺失、重大数据/安全风险或确实无法满足；进度、预计日期、联验窗口与发布排期不作 Q，不阻塞对方可独立实施的部分",
+         "已定要求不与接收方协商，不论下发给一方还是多方：阻塞由本方裁定（改规则、补平台能力或调整要求），接收方特有问题由其自行适配；同一要求下发了多份 CR 时，裁定同步到全部相关 CR",
+         "需要期限就写成要求的期限；验收需本方环境或窗口时，由本方在验收条件或交付节写明怎样提供，不让对方申请；非阻塞的附带询问注明随完成回告答复，不要求单独回复",
+         "续谈中发现条目实为已定要求时，在本轮 RESP 改定性质、关闭仅为进度或确认的 Q，不再请对方答复；同一要求的其他 CR 一并改定"]
+  MUST_NOT: ["把尚未决定的提议包装成已定要求以回避协商",
+             "为接收方开专属例外，或接受其对已定要求的替代契约",
+             "请对方评估、确认或逐项答复是否接受已定要求，或请其确认本方规则",
+             "等对方确认已定要求后才转入交付"]
 ```
 
 ## 1. 定位本次动作与事实来源
@@ -35,6 +49,8 @@ RULE @collaboration_scope:
 | 提出方补充或答复澄清 | 核对接收方反问、替代方案及条件，文末追加本方澄清、补充或有依据的确认；形成授权范围内的本方结论，超出授权的具体取舍单列，不替接收方接受或承诺 |
 | 整合返回 CRD | 读返回稿、发出基线、本地当前稿，按 §4 核对增量并同步摘要，不让用户另摘已有回复 |
 | 收录独立回复或续接 Q&A | 先读完整 CR 与最新往返，再对照来信/聊天/评审材料收录实际回复，保留发言归属并同步摘要 |
+| 处理已定要求的阻塞反馈 | 只答实际阻塞：本方当轮裁定统一规则、补平台能力或调整要求，写回需求；同一要求下发了多份 CR 时同步各相关 CR（有总 CR 先改总 CR），不开专属例外。来函中的逐项接受、进度、专属替代提议和非阻塞意见只登记，不逐条回应或追问 |
+| 验收完成回告 | 按验收条件核对证据，在交付节记录通过或具体不合格项；不合格项作为整改要求写回，不重开协商 |
 
 ```formal
 RULE @source_fidelity:
@@ -53,7 +69,7 @@ RULE @stable_identifiers:
   MUST: "R-01 / Q-01 / RESP-01 分别标需求、问题、往返记录；沿用已有编号，新条目递增，撤销号不复用；它们是本地追踪号，不冒充外部系统 ID"
 
 RULE @request_contract:
-  SHOULD: ["每条可独立答复和验收：角色/条件/动机、当前阻碍与影响、可观察请求、双方配合、非目标和前置均明确",
+  SHOULD: ["每条标明协作性质（已定要求 / 待协商），可独立执行或答复并验收：角色/条件/动机、当前阻碍与影响、可观察请求、双方配合、非目标和前置均明确",
          "契约只展开相关输入/输出、字段语义、权限、错误/重试、兼容版本及交接；已有约定标来源，未定设计标提议",
          "验收写前提 → 动作 → 可观察结果及必要失败行为，并写验证方、环境或交付节点，可用具体示例",
          "优先级有影响与理由；提出方期望、接收方估计、明确承诺分开，不编造截止日"]
@@ -68,6 +84,8 @@ RULE @global_consensus:
 ```
 
 ## 3. 明确本方立场，收敛 Q&A 与当前结论
+
+本节用于待协商条目及已定要求的实际阻塞；已定要求本身不再拿出来评估或求共识。
 
 ```formal
 RULE @requester_position:
@@ -99,7 +117,7 @@ RULE @current_view:
   UNLESS: verbatim_append_only
   MUST: ["Q&A 逐条保留问题、关联需求、提问方/待答方、是否阻塞及阻塞步骤、当前回答/待确认点、状态与答复链接；未知答案明确待答，建议标建议",
          "部分回答只更新对应项，未答项继续待答；已回答不等于已接受，已接受不等于已交付",
-         "单方新范围、替代契约、时间对另一方仍是提议；本方须明确自己的选择，一致结论保留双方有效依据；真正超出已有授权的决定单列，不将已获授权的技术判断一律留待确认",
+         "单方新范围、替代契约、时间对另一方仍是提议（本方已定要求除外）；本方须明确自己的选择，一致结论保留双方有效依据；真正超出已有授权的决定单列，不将已获授权的技术判断一律留待确认",
          "新旧答复冲突时列出影响，仅有明确撤回或替代依据才采用新结论，否则待澄清，不按时间覆盖承诺",
          "需求/问题/答复互引；问题关闭有实际回答及必要确认，CR 关闭有约定范围验收证据或明确拒绝/撤回理由",
          "正文写当前已确认需求与验收，未确认变更留提议/待决项；正文与历史差异可追到依据，历史保留当时原意"]
@@ -123,6 +141,7 @@ RULE @handoff_version:
 
 - 续谈先按原 R/Q 或章节逐项答上一轮点名本方的问题：写选择、条件或所求事实；部分能答就先答，标清剩下哪部分缺什么。来函没列清单时，从正文和最新往返辨认实质待答项，不让转发人重新摘题。
 - 清单只列现在确实需要对方答的项，一项一行、可按原号直接回填。点名待答项目，写清本方主张和不可让步的条件，再问一个能改变结论的问题。需要决定，就给可接受的具体条款，让对方接受、指出哪条不可接受或提替代；需要事实，就说清要哪个值、例子或证据。写明怎样的答复能关闭该项、否则只剩哪处分歧。可同轮回答的阻塞项一次问齐，不把内部待办或已定事项列进去。
+- 已定要求不列入待答清单。全部是已定要求时写：「本 CR 为已定要求，无需逐项答复或确认；如遇〈契约冲突/平台能力缺失/重大数据或安全风险/无法满足〉，请在文末按原号只追加该阻塞；完成后一次追加实现与验证结果。」混合时只为待协商条目写清单，并注明其余条目照此执行。
 - 例如，不写「请确认重试方案」，写「Q-02｜请支付项目答：同一订单重试能否保证只扣一次？能，请说明识别同一次扣款的条件；不能，请给能防止重复扣款的替代契约。条件满足即可关闭 Q-02。」没有需要对方再答的事项，写「本轮无需回复」及实际下一步；这不代表已交付。
 
 ### 整合返回文档
@@ -159,12 +178,13 @@ RULE @response_history:
 
 ```formal
 REVIEW:
-  CHECK: [@role_routing, @collaboration_scope, @source_fidelity, @stable_identifiers,
+  CHECK: [@role_routing, @collaboration_scope, @collaboration_mode, @source_fidelity, @stable_identifiers,
           @request_contract, @global_consensus, @requester_position, @own_conclusion, @negotiation_convergence,
           @current_view, @handoff_version, @merge_return,
           @missing_versions, @response_history]
   ALSO: ["核对本次改动及关联位置，编号唯一、引用和相对链接可达，无未答项、部分接受、冲突或时间条件丢失",
          "交接稿脱离聊天单读：对方能否按号直接作答或看出无需回复？缺什么就补进文件，不让转发人另带口信或代答",
+         "已定要求没有被写成请对方评估或确认，Q&A 中没有仅问进度或日期的问题，未为接收方开专属例外；验收方式写全，对方不必为能否开始实施再问",
          "草案、提议、已收到、已确认、验收完成不混用；修改仅涉及本次 CR，文档检查不冒充业务验收"]
   EXPOSE: on_issue
 
