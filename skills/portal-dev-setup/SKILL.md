@@ -651,6 +651,22 @@ postgres / redis / RustFS / Kafka 都发布了宿主端口，init 挑选时会�
 旧盒留下的 `FILES_ONEBOX_S3_ORIGIN` / `FILES_ONEBOX_S3_PUBLIC_BASE` 已无进程读取，可删。浏览器拿到的仍是
 容器内地址见[排查表 §4](references/troubleshooting.md#4-打不开--路由不通)。
 
+**Files 要先配存储，分片直传还要跑一次位置探针。** `up` 不给任何租户配存储：没配时 Files 的上传会失败，
+`GET /svc/files/api/v1/files/multipart/capabilities` 返回 `supported:false, reason:"storage_not_configured"`。
+最省事的做法是用测试租户的管理员登录，打开「管理 › 应用管理 › 文件管理 › 存储」，填 Endpoint `http://minio:9000`
+（即 `compose.env` 的 `S3_ENDPOINT`；填别的地址时，经入口出去的预签名地址不会被改写）、桶名（如 `xgent-files`，保存时不存在会自动创建）、
+`MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` 的值，保持「强制路径风格」勾选。也可以由平台管理员在控制台建 `role=tenant` 的托管存储池；池要求桶已存在，管理凭据与数据凭据须是两把不同的凭据。
+存储配好后，分片直传（`/multipart`）仍只对**通过探针的精确存储位置**开放，此前 `reason` 为
+`exact_location_not_verified`。对每个要用分片的测试租户跑一次：
+
+```bash
+"$S" dc exec -w /app files-server bun apps/files-server/scripts/verify-source-provider-location.ts \
+  --tenant-id <租户 UUID> --presigned-multipart --evidence-dir /tmp/multipart-proof
+```
+
+探针会写入并删除测试对象，通过后 `capabilities` 变为 `supported:true`；换 Endpoint、桶或前缀后要重跑。
+生产的存储位置由平台运维探针，App 不需要也不能自己跑。
+
 ## 6. 初始化、升级与重置
 
 三条路径各有用途：

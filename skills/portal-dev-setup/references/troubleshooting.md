@@ -98,6 +98,7 @@
 | 后端跑在**宿主**上，`/svc/<key>` 502 | 网关默认发到容器别名 `<key>-server`，宿主进程没有这个名字。按 SKILL.md §5 在 `compose.env` 末尾设 `XGENT_ONEBOX_SVC_UPSTREAMS` 后 `"$S" dc up -d gateway-publisher`；设了仍 502 先确认 dev server 在宿主上能 `curl` 通，再看是不是旧镜像不认这一项（同节的转发容器做法） |
 | 容器版起来了，`/svc/<key>` 却仍打到宿主 | `XGENT_ONEBOX_SVC_UPSTREAMS` 里还留着这个 key，它优先于 `<key>-server`。删掉那一对后 `"$S" dc up -d gateway-publisher` |
 | Files 给的上传/下载地址是 `http://minio:9000/…`（或 `rustfs:9000`），宿主进程或浏览器连不上 | ① 没经门户入口：只有经 `<入口>/svc/<key>` 出去的 JSON 与重定向会改成 `<入口>/.onebox-s3/…`，容器直连 `files-server` 拿内部地址是对的；② 反代镜像旧：`"$S" dc exec reverse-proxy ls /etc/caddy/extensions` 看不到 `onebox-storage-rebase.caddy` 就按 SKILL.md §6 升级；③ `compose.env` 缺 `XGENT_ONEBOX_S3_UPSTREAM`：`"$S" upgrade` 补齐后 `"$S" up`；④ 控制台存储池 endpoint 不是 `S3_ENDPOINT`：把 `XGENT_ONEBOX_S3_UPSTREAM`（`主机:端口`）改成池的地址，`"$S" dc up -d reverse-proxy`；⑤ 响应不是 `application/json`（如 SSE、纯文本）里的地址不改写 |
+| Files 上传失败，或 `multipart/capabilities` 返回 `supported:false` | `reason:"storage_not_configured"`：这个租户还没配存储，按 SKILL.md §5「Files 要先配存储」在「管理 › 应用管理 › 文件管理 › 存储」填写。`reason:"exact_location_not_verified"`：存储已配，但这个位置还没跑分片探针，按同一节跑 `verify-source-provider-location.ts --presigned-multipart`；换过 Endpoint、桶或前缀也要重跑 |
 | iframe 404 / 空白 | `APP_FRONTEND_DIST` 必须是**绝对路径**且目录里有 `index.html`（相对路径会按 compose 文件所在目录解析，很迷惑）。另一半原因是前端构建时的 base 不是 `/apps/<key>/`——资源路径会全部指错 |
 | 浏览器整站打不开 | 先 `"$S" smoke` 看 `/health`。通了就是地址问题（改过端口就不是 `http://localhost`）；不通看 `"$S" dc logs reverse-proxy portal-api` |
 | `service` 型 App 在应用市场/应用中心**看不到** | **设计如此**：service 型对用户隐藏（无前端、不可打开），平台控制台的清单管理里仍可见可治理 |
