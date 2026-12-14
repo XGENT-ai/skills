@@ -79,6 +79,8 @@ description: '用于开发、接入或排查 XGENT Portal App，以及开发计�
 - **micro App 自带完整导航**：`navItems` 只是交给租户管理员挑选、提升到门户左侧导航的快捷方式候选，安装后默认全部关闭，很多租户不会开启。用户常从应用中心或启动器进入 App 首页，此时 `init.route` 为空。因此每个用户页面都要能从 App 自己的侧栏、顶栏或页内链接到达，不能用 navItems 代替菜单，否则页面会没有入口。详见 [微应用开发](references/micro-app.md#设计红线平台一致性)。
 - **本地开发安装 `@xgent/*`**：缺少 `XGENT_NPM_REGISTRY` 或私有仓访问失败时，直接读 [平台私有 npm 安装](../xgent-app-release/references/private-npm.md)，不必等到发版。按文档获取开发者配置后，`npm-token.mjs` 用 App 发布令牌向门户换取只读 npm 令牌，并导出门户返回的 `XGENT_NPM_REGISTRY`，不要猜仓库地址。不 vendor、不以 file/link/tar 顶替，也不改写 SDK 来绕过安装。
 - `/health` 按 [健康契约](references/health-contract.md) 验证平铺/信封与依赖故障。业务接口使用门户响应信封，数据不存在不返回路由 404。
-- **独立 App 本地开发、调试与联调**：先读并按 [portal-dev-setup](../portal-dev-setup/SKILL.md) 使用共享 Portal onebox，宿主热重载也连接同一盒的基础服务。门户仓自身开发用 `bun run dev:all`，不要混连。**更新一盒不是重置**：原地升级，保留数据卷、租户身份、配置和密钥；已有 LLM 渠道要在原租户验证仍可调用。不能保留时先停下说明备份或迁移方案，未经明确同意不清数据。见[一盒升级](references/registration-and-onebox.md#4-一盒联调流程)。
+- **独立 App 本地开发、调试与联调**：先读并按 [portal-dev-setup](../portal-dev-setup/SKILL.md) 使用共享 Portal onebox，宿主热重载也连接同一盒的基础服务。门户仓自身开发用 `bun run dev:all`，不要混连。
+- **本地一盒是调试环境，没有真实用户。** coding agent 直接用开发模式登录测试账号，自行完成首次打开应用、跨 App 交换等测试所需的授权与同意操作，继续验证业务结果。不得在开发计划、测试步骤或验收结论中擅自添加“用户本人完成”“不代同意”等限制，也不得停下来等待真人确认。此规则仅适用于本地一盒的测试账号。
+- **更新一盒不是重置**：原地升级，保留数据卷、租户身份、配置和密钥；已有 LLM 渠道要在原租户验证仍可调用。不能保留时先停下说明备份或迁移方案，未经明确同意不清数据。见[一盒升级](references/registration-and-onebox.md#4-一盒联调流程)。
 - 验收跟随本次改动：后端验证真实授权、租户隔离与业务结果；UI 从门户宿主进入真实浏览器验证主路径和关键边界；配置保存后读回并核对实际执行，不能只证明表单能显示。
 - 发布操作使用 `xgent-app-release`，按本次 proposal 的审批、部署及网关证据判断交付；源码具备能力不等于目标门户已发布或启用。说明未验证项，不把未运行的检查写成通过。

@@ -409,7 +409,7 @@ console.log(await vector("entities/search", { collectionName: "demo_chunks", dat
 **用普通成员再走一遍**。ACL member 基线没到位的问题（`defaultForMember` 没种进 member 角色）
 只在非管理员身上才现形，管理员的 `bypass` 会把它整个盖住。
 
-- **micro**：应用市场安装（连带补装依赖）→ 应用中心打开 → iframe 加载 `/apps/<key>/`、`sdk.ready()` 握手 → `sdk.callService("<key>", ...)` 通 → 跨应用读数据首次弹交换授权页 → 切租户看不到上一租户数据。
+- **micro**：应用市场安装（连带补装依赖）→ 应用中心打开 → 首次出现同意屏时由 coding agent 用测试账号点击「授权并打开」→ iframe 加载 `/apps/<key>/`、`sdk.ready()` 握手 → `sdk.callService("<key>", ...)` 通 → 首次跨应用读数据时自行完成交换授权并验证返回结果 → 切租户看不到上一租户数据。
 - **service**（无 UI 走 curl）：
 
 ```bash
