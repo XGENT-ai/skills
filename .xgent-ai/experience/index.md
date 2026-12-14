@@ -2,6 +2,8 @@
 
 由改变本目录内容的执行者维护；不自列，不复制条目正文。
 
+- [915d6cae-7ace-423d-b86c-28cab8e5ffd0 · AI Native SDLC 项目报告](915d6cae-7ace-423d-b86c-28cab8e5ffd0.md)
+
 | 任务 ID | 名称 | 入口 |
 | --- | --- | --- |
 | 4dbef26f-467e-4869-90e3-28dbd68c8efc | 决策模型 skill 的供应商边界 | [记录](4dbef26f-467e-4869-90e3-28dbd68c8efc.md) |
@@ -128,3 +130,4 @@
 
 - [06e05c8b-6ec0-4cf6-8a6c-e57851a5dd9e · agent-browser 首次使用](06e05c8b-6ec0-4cf6-8a6c-e57851a5dd9e.md)
 | c9e7b3e4-6a1f-4d2e-9b0a-3f5c1e8d2a47 | summarize AI Native SDLC 报告 + phoenix-diagram 路由器修复 | [记录](c9e7b3e4-6a1f-4d2e-9b0a-3f5c1e8d2a47.md) |
+| 27c61475-3bb1-48cf-9588-b1075a9564b2 | crd 交接方分稿 | [记录](27c61475-3bb1-48cf-9588-b1075a9564b2.md) |
