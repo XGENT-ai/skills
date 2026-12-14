@@ -16,7 +16,7 @@ when_to_use: "用户会说「发个版」「提案卡在待审」「发布后出
   自动通过并应用清单/产物；后端与网关需分别确认，且每次留档（时间 + diff + 令牌前缀）。
 - **审核档**：其余一切（scopes / ACL 清单 / 依赖 / 跨应用授权 / 服务地址 / 席位 /
   授权文案 scopeLabels / iframe 指向 embedUrl / 部署形态 / 部署前置 env 键清单
-  requiredEnv / 服务账号身份 serviceAccount.clientId / 嵌进门户管理面的管理页 adminPages / service 租户配置 tenantConfig / OAuth 标准发现 oauthDiscovery / 首次接入）都会改变权限面，
+  requiredEnv / 服务账号身份 serviceAccount.clientId / 管理页 adminPages / 租户配置 tenantConfig / OAuth 标准发现 oauthDiscovery / 首次接入）都会改变权限面，
   ⇒ 提交成功但进入平台管理员的「发布审核」队列，**批准前库里一字不动**。
   被拒绝时 `status` 与 `--wait` 都能看到原因。
 - **`helpEntry`（版头那枚帮助按钮）按【值】分档**，同一个字段两种命运：写 App 内路由
@@ -248,7 +248,9 @@ VER=1.4.2      # 地址、令牌、listingKey 都在 .xgent-registry.env 里，�
 2. **构建，`base` 必须是 `/apps/<key>/`。** 产物在生产被挂到那个子路径下，
    `base` 少了 → 资源请求打到站点根 → 页面 200 但白屏。这是本流程翻车率第一名。
    → 验收：`grep -o 'src="[^"]*"' dist/index.html`，路径都以 `/apps/<key>/` 开头。
-3. **预检。** `node "$SKILL_DIR/scripts/preflight.mjs" --dist dist --version $VER --manifest deploy/portal/app.manifest.json`
+3. **预检。** 先按 [portal-external-app 的配置归属四问](../portal-external-app/SKILL.md#配置归属必查)读完配置分层文档，逐项核对本次配置变更、待发 manifest 的全部 `requiredEnv`（含旧键）与实际读写代码。仅发后端或套件批次也要逐份核对。租户可配置项误入环境变量或归属未明时，指出具体键与修订建议，解决前不得发布。脚本通过不能代替此判断。
+
+   `node "$SKILL_DIR/scripts/preflight.mjs" --dist dist --version $VER --manifest deploy/portal/app.manifest.json`
    → 验收：脚本零 ✗ 退出。它把「构建看着成功、线上却坏」的几种成因一次性挡下（base 前缀、
    根 `index.html`、包大小、dev 地址残留、版本号形状、令牌有效性，以及 manifest 的文案字段形状
    —— 见上面「文案字段」，那一类**发布成功、审批通过、线上显示 `[object Object]`**）。
@@ -377,16 +379,16 @@ manifest 里带**值**的 `deployDescriptor.env` 提交即拒（防生产密钥�
 新版 `add` 把生成值写进共享的 `<一盒目录>/compose.env`，沿用已有主键或旧别名；同名键共享值，
 主 App 和其他 App 均可能读取，限可信团队调试，不能作为生产 App 隔离证据。
 
-### 业务参数：能不进清单就不进；进了就写 `requiredEnvNotes`
+### 业务参数：按所有权选配置层
 
-配置归属统一见 [portal-external-app：配置分层与 schema](../portal-external-app/references/config-placement.md)。环境依赖才进 `requiredEnv`；业务参数先给代码默认值，确需部署覆盖时配 `requiredEnvNotes`。全平台热配置走 `adminPages.platform`；micro 租户配置走 `adminPages.tenant`，service 普通租户配置走 `tenantConfig.schema`。`adminPages` 是 App 页面嵌入，不接受配置项 schema。
+按[配置分层与 schema](../portal-external-app/references/config-placement.md)判断。租户可改的报表抬头等不能进 `requiredEnv`，写 `requiredEnvNotes` 也不能让租户修改。平台运行配置走 `adminPages.platform`，租户配置走 `adminPages.tenant` 或 `tenantConfig`。micro/service 均支持 schema；自由文本或密钥不走通用表单，嵌入页仅限 micro + embed。
 
 进入 `requiredEnv` 的键在批准前必须完成供给、生成或配置，否则 `REQUIRED_ENV_MISSING`。环境值变更需要重启/重部署生效，不等于必须重建镜像；新增/改名/删除必需键仍须更新源清单并走治理。
 
 ```jsonc
-"requiredEnv": ["WISH_LIST_DATABASE_URL", "WISH_LIST_REPORT_TITLE"],
+"requiredEnv": ["WISH_LIST_DATABASE_URL", "WISH_LIST_WORKER_CONCURRENCY"],
 "requiredEnvNotes": {
-  "WISH_LIST_REPORT_TITLE": "导出报表的抬头。不确定就填「心愿单月报」"
+  "WISH_LIST_WORKER_CONCURRENCY": "由平台按部署机器容量固定的进程数，所有租户共用。"
 }
 ```
 
@@ -541,8 +543,7 @@ manifest 里带**值**的 `deployDescriptor.env` 提交即拒（防生产密钥�
   `http://portal-api.<ns>.svc.cluster.local:3000/...`。你只交键名，平台换版时自己填 ——
   审批屏上这几行会显示「平台注入」，没人要动手。
 - **`requiredEnv` 的键集合属治理档** ⇒ 新增或改名会让这次发版进「发布审核」。这是**有意的**：
-  运维要先看见新键名才能在换版前把值配好。反过来说，**改了 env 键名却不同步改 `requiredEnv`，
-  没有任何机制拦得住**（容器起来就缺变量）—— 改一个键就改一次清单，别嫌一次审批。
+  运维要先看见新键名才能在换版前把值配好。通过归属检查后，**启动必需的环境依赖改名必须同步更新 `requiredEnv`**，否则容器启动时可能缺变量。
 - **改名要写成一条，不要写成一删一加。** 门户看不出「同一个 TTL 换了个名字」和「删一个键、
   加一个不相干的键」的区别，于是值搬不过去、换版当场缺变量。写对象形态：
 

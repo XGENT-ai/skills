@@ -1,6 +1,6 @@
 ---
 name: portal-external-app
-description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、iframe 微应用、平台与租户配置、manifest 和跨 App 交换。支持独立仓库 App 与门户仓内后端；日志与监控接入用 use-logging-service，发布操作用 xgent-app-release，一盒环境维护用 portal-dev-setup。'
+description: '用于开发、接入或排查 XGENT Portal App，以及开发计划评审和发布预检中的配置归属判断（requiredEnv、平台与租户配置）。涵盖 manifest、后端鉴权、iframe 和跨 App 交换。独立 App 本地调试配合 portal-dev-setup，发布用 xgent-app-release，日志接入用 use-logging-service。'
 ---
 
 # portal-external-app · Portal App 开发与接入
@@ -9,23 +9,35 @@ description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、i
 
 **路径约定**：本 skill 可整目录拷到任何 repo。`references/`、`scripts/` 相对本 skill 根目录；`app.manifest.json` 属于目标 App 仓库。参考中的 `apps/`、`packages/`、`deploy/` 是门户仓内实现位置，外部项目没有这些路径，不需要克隆门户或创建同名文件。`/apps/<key>/` 与 `/svc/<key>/` 是运行时 URL。
 
-## 配置先分层（新增或调整配置时必读）
+## 配置归属必查
+
+**配置的存储方式由所有权决定，不由历史实现决定。** 新增或修改配置、将已有环境变量纳入 `requiredEnv`、迁移存量配置时，必须先读完 [config-placement.md](references/config-placement.md)，对每个配置项逐一回答：
+
+1. 这个值由谁决定？
+2. 不同租户是否可能使用不同的值？
+3. 修改它是否真的需要重新部署？
+4. 它是基础设施依赖，还是业务运行策略？
+
+即使 CR、PRD 或现有代码已指定环境变量，也不得跳过判断，不照抄其他 App 的参数或默认值。旧代码只在启动时读 env，不证明业务上必须重新部署。发现冲突必须提出异议，说明谁将无法修改、应放在哪一层；归属未厘清前不得照搬。
+
+**租户有权修改或业务上可能因租户而异的值，不得放进 `requiredEnv`。** 即使目前只有一个租户、各租户默认值相同，或值是租户自带的第三方密钥，也要按租户隔离，提供有权限的修改入口。平台默认值与租户覆盖值分别判断。
+
+- **开发计划评审**：按四问核对计划中的配置项、存储位置、修改入口和生效方式。错放的逐项指出并给出修订建议，不能因沿用旧方案而判通过。
+- **发布预检**：对照待提交清单中每个 `requiredEnv` 键（含存量）和本次配置变更，按四问核查实际读写路径。错放或归属未明时列出具体项，解决前不提交提案。
 
 | 配置归属 | 当前版本接入方式 |
 | --- | --- |
 | 数据库、网络地址、证书、部署密钥等启动环境依赖 | `requiredEnv` 声明键与可选生成规格，值由平台供给/注入或管理员维护；修改运行环境需要重启/重部署，不要求为改值重建镜像 |
 | 全平台共享、需要随时调整的运行配置 | 平台管理员配置页 `adminPages.platform`；App 存全局值、后端校验 `isPlatformAdmin` |
-| 每租户不同的运行配置 | micro/service 用 `adminPages.tenant` 或 `tenantConfig` 声明 schema，也可由 micro 嵌入自定义页，App 按可信 `tenant_id` 存取 |
+| 租户可改或可能因租户而异的运行配置 | micro/service 用 `adminPages.tenant` 或 `tenantConfig` 声明 schema，也可由 micro 嵌入自定义页，App 按可信 `tenant_id` 存取 |
 | 业务模板、字典、流程等应用业务设置 | App 内设置页，由 ACL 授权 |
 | 用户偏好 | 按用户保存，不写全平台环境变量 |
 
 **PostgreSQL 实例由目标品牌的平台管理员分配。** App 只需一个 PostgreSQL 库时，在 `requiredEnv` 声明镜像读取的 `<PREFIX>_DATABASE_URL`，不在 `requiredServices` 点名实例。首次供给时管理员在发布审核中确认本品牌默认档案或另选；清单示例与旧声明撤回见[交付与环境供给](references/external-delivery.md#postgresql实例由平台分配)。
 
-业务参数先给代码默认值；确需部署时覆盖才列 `requiredEnv`，并写 `requiredEnvNotes`。可从 SDK/门户基址推导的身份、语言、主题与服务地址不另设人工配置。配额/套餐走平台治理。
+业务参数先给代码默认值；只有平台决定、全租户共用且确需在部署时固定的参数，才可列入 `requiredEnv` 并写 `requiredEnvNotes`。可从 SDK/门户基址推导的身份、语言、主题与服务地址不另设人工配置。配额/套餐走平台治理。
 
-**配置归属与呈现方式分开选择**：`adminPages.platform` / `.tenant` 均支持 `{ label, path, scopes, schema }`，micro/service 使用同一个门户表单；`tenantConfig.schema` 也支持两种类型。复杂页面可继续声明 `{ route, label }`，此模式才要求 micro + embed。平台值存全局并校验平台身份，租户值按租户隔离。完整合同和运行件升级要求见下文参考。
-
-配置项判断表、完整声明示例、GET/PUT 合同、组件与校验器位置见 [配置分层与 schema 配置](references/config-placement.md)。涉及配置时先读它，不照抄其他 App 的参数或默认值。
+**配置归属与呈现方式分开选择**：`adminPages.platform` / `.tenant` 均支持 `{ label, path, scopes, schema }`，micro/service 使用同一个门户表单；`tenantConfig.schema` 也支持两种类型。复杂页面可继续声明 `{ route, label }`，此模式才要求 micro + embed。平台值存全局并校验平台身份，租户值按租户隔离。声明示例、GET/PUT 合同和运行件升级要求见本节开头的配置分层文档。
 
 ## 先判归属与身份
 
@@ -67,6 +79,6 @@ description: '用于开发、接入或排查 XGENT Portal App：后端鉴权、i
 - **micro App 自带完整导航**：`navItems` 只是交给租户管理员挑选、提升到门户左侧导航的快捷方式候选，安装后默认全部关闭，很多租户不会开启。用户常从应用中心或启动器进入 App 首页，此时 `init.route` 为空。因此每个用户页面都要能从 App 自己的侧栏、顶栏或页内链接到达，不能用 navItems 代替菜单，否则页面会没有入口。详见 [微应用开发](references/micro-app.md#设计红线平台一致性)。
 - **本地开发安装 `@xgent/*`**：缺少 `XGENT_NPM_REGISTRY` 或私有仓访问失败时，直接读 [平台私有 npm 安装](../xgent-app-release/references/private-npm.md)，不必等到发版。按文档获取开发者配置后，`npm-token.mjs` 用 App 发布令牌向门户换取只读 npm 令牌，并导出门户返回的 `XGENT_NPM_REGISTRY`，不要猜仓库地址。不 vendor、不以 file/link/tar 顶替，也不改写 SDK 来绕过安装。
 - `/health` 按 [健康契约](references/health-contract.md) 验证平铺/信封与依赖故障。业务接口使用门户响应信封，数据不存在不返回路由 404。
-- 独立 App 本地联调复用 `portal-dev-setup` 的共享 onebox；仓内开发用 `bun run dev:all`，不要混连。**更新一盒不是重置**：原地升级，保留数据卷、租户身份、配置和密钥；已有 LLM 渠道要在原租户验证仍可调用。不能保留时先停下说明备份或迁移方案，未经明确同意不清数据。见[一盒升级](references/registration-and-onebox.md#4-一盒联调流程)。
+- **独立 App 本地开发、调试与联调**：先读并按 [portal-dev-setup](../portal-dev-setup/SKILL.md) 使用共享 Portal onebox，宿主热重载也连接同一盒的基础服务。门户仓自身开发用 `bun run dev:all`，不要混连。**更新一盒不是重置**：原地升级，保留数据卷、租户身份、配置和密钥；已有 LLM 渠道要在原租户验证仍可调用。不能保留时先停下说明备份或迁移方案，未经明确同意不清数据。见[一盒升级](references/registration-and-onebox.md#4-一盒联调流程)。
 - 验收跟随本次改动：后端验证真实授权、租户隔离与业务结果；UI 从门户宿主进入真实浏览器验证主路径和关键边界；配置保存后读回并核对实际执行，不能只证明表单能显示。
 - 发布操作使用 `xgent-app-release`，按本次 proposal 的审批、部署及网关证据判断交付；源码具备能力不等于目标门户已发布或启用。说明未验证项，不把未运行的检查写成通过。

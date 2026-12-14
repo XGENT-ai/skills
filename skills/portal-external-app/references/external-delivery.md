@@ -8,7 +8,7 @@
 
 1. 镜像：监听 8080、网络别名 `<listingKey>-server`、amd64+arm64、**不烘焙 .env**、`docker save` tar + sha256 或私有 registry；
 2. `app.manifest.json`（外部团队 repo 里的单一事实源）；
-3. env 契约表：**镜像实际读取的变量名**（镜像自有前缀与门户契约别名的映射必须写清；有的镜像不读裸 `PORT`）；
+3. env 契约表：先按[配置归属四问](../SKILL.md#配置归属必查)排除租户可配置项，再核对**镜像实际读取的变量名**（镜像自有前缀与门户契约别名的映射必须写清；有的镜像不读裸 `PORT`）；
 4. **迁移入口**：迁移文件在镜像里、二进制上有一个迁移 argv（见下节）。「迁移脚本留在自己 repo 里」= 不合格；
 5. 运维口径：是否需每租户 bootstrap（需要则 `tenants.id` 必须 = 门户租户 UUID）；**`/health` 必须通过 [健康契约验收](health-contract.md)**，按平台同一判据验证正常与依赖故障；信封响应不能只检查 HTTP 200；
 6. **是否复用平台能力**：文件按 [文件与对象存储](platform-capabilities.md#文件与对象存储两条接入路径) 选择 Files 或平台 `objectStorage`，后者须明确 App 自管的租户隔离、计量与清理；通知、审计、定时任务、配额仍按 [平台能力](platform-capabilities.md) 复用平台面；
@@ -102,7 +102,7 @@ job(deploy|redeploy)
 但 base URL/model/**dims** 静默回落默认值。所以收交付物时仍要求：改必需 env 必须**同步改
 manifest 的 `requiredEnv`**（改名走 `renamedFrom`），并把「本版新增/改名的必需 env」列进 checklist。
 **业务参数别塞进 `requiredEnv`**：审批人只懂环境，不懂你的业务。能在代码里给缺省值就不进清单；
-确实要让平台部署时覆盖，就在顶层 `requiredEnvNotes`（`{ 键名: 一句说明 }`，≤200 字，只给需要解释的键写）
+仅对平台决定、全租户共用且确需在部署时固定的参数，在顶层 `requiredEnvNotes`（`{ 键名: 一句说明 }`，≤200 字，只给需要解释的键写）
 里写清填什么、不确定时填什么，审批屏会贴在键名旁。放哪一层的完整判断见 [配置分层](config-placement.md)。发布面本身
 （令牌、tag 不可变、`--wait` / `--wait-review` / `status`）见 `xgent-app-release` skill。
 
@@ -122,8 +122,6 @@ manifest 的 `requiredEnv`**（改名走 `renamedFrom`），并把「本版新�
 `generate` 的增加、撤回、规格变化都需审批；已生成值不覆盖、不提供读取或轮换入口，丢失应恢复备份。
 一盒新版 `add` 在共享的 `<一盒目录>/compose.env` 中首供并稳定复用，同名键共享同一值；主 App 与其他 App
 均可能读到，适用于可信团队调试。生产则按 App、按 brand 隔离，不以一盒结果证明生产隔离。
-
-业务参数不在这张表里：先给代码缺省值；要进清单就配 `requiredEnvNotes`（见上一节末尾与 [配置分层](config-placement.md)）。
 
 `<PREFIX>` = `listingKey` 全大写、连字符换下划线。`PORTAL_BASE_URL` 是门户**公开源**（也是调
 别的 App `/svc/<key>` 的基址），`API_BASE_URL` 是内部 portal-api，**不代理 `/svc`**。

@@ -1,6 +1,6 @@
 ---
 name: portal-dev-setup
-description: '用于在 App 仓库启动、升级、重置或排查 XGENT 门户 Docker 一盒（one-box），或把依赖 App 的后端和前端装进共享一盒联调，支持本地未发布、未审批的候选版。升级默认保留数据，不需克隆或修改门户源码。'
+description: '用于独立 App 在共享 Portal onebox 本地开发调试、开发模式登录、维护测试账号与数据、安装依赖 App，或启动、升级、重置和排查一盒。支持未发布、未审批的候选版；升级默认保留数据，无需门户源码。'
 when_to_use: "用户会说「本地起一套门户」「one-box 起不来」「把其他 App 装进一盒联调」「先联调再发版」时。"
 ---
 
@@ -11,6 +11,10 @@ when_to_use: "用户会说「本地起一套门户」「one-box 起不来」「�
 iframe 托管、跨应用令牌交换。
 
 需要的一切都在这里的 `scripts/` 与 `references/`，加上一件事：**门户镜像**。
+
+**本地一盒没有专人代管。** 当前项目的 coding agent 自行维护本 App 的注册、更新、租户授权与安装、数据库迁移和测试数据。缺什么就用项目脚本或一盒管理入口定点补齐，不等门户团队或管理员代办。
+
+**本地测试账号由 coding agent 创建和维护。** 需要登录时直接按 §3 选择开发模式和对应角色，复用已有账号，缺少时自行添加测试用户并分配所需权限。不要让用户登录或提供密码。只维护本项目联调所需的账号和数据，不改其他项目的数据；此规则不适用于远端门户或生产审批。
 
 **默认保留已有数据。** 除非用户明确说不要原有本地一盒数据，否则更新版本、重启、重建容器和修复故障都走保留数据的路径；
 “换最新版”“重建一盒”本身不表示允许清数据。复用原一盒目录、配置、密钥与持久卷，保留门户租户/用户/安装记录及 UUID，
@@ -539,10 +543,9 @@ amd64 镜像要 `linux/amd64`）· 网络别名 `<key>-server`（反代靠它找
 
 **smoke 的 HTTP 检查不能覆盖信封内的 db 判据。** 外部 App 支持平铺与 Envelope：HTTP 非 2xx 不通过；2xx 顶层含 `ok` 时，必须 `ok === true && data.db === true`；否则按 2xx 判健康。发布前按 `portal-external-app` skill 的 `references/health-contract.md` 运行其 `scripts/verify-health.ts`（直连与 `/svc` 两条路径），不要自行增加“禁止信封”或字段命名限制。
 
-**dev 登录的入口**：登录页密码表单下方的「本地开发账号」按钮（`DEV_MOCK_OAUTH=true` 才出现），
-或直接打开 `/auth/dev/start` 进 mock IdP 选账号 → 选 `rockie@xgent.ai`（演示租户 admin + 平台管理员）。
-**按钮没出现**：先 `curl <地址>/auth/providers` 看 `dev` 字段在不在——在就走 `/auth/dev/start`，
-那说明这版镜像的前端与 API 对不齐，按 §6 更新缓存后运行 `upgrade` → `up`。
+**由 coding agent 直接用开发模式登录本地一盒**：点登录页密码表单下方的「本地开发账号」（`DEV_MOCK_OAUTH=true` 才出现），
+或直接打开 `/auth/dev/start`，在 mock IdP 选择所需角色。管理操作选 `rockie@xgent.ai`（演示租户 admin + 平台管理员）。
+**按钮没出现**：先 `curl <地址>/auth/providers`。`dev` 已启用就走 `/auth/dev/start`；未启用先排查本地 `DEV_MOCK_OAUTH` 配置。确认镜像与资产不匹配时按 §6 升级，不要让用户代登。
 
 种子只种两个账号，另一个是 `liming@xgent.ai`（普通成员）——**ACL 成员基线没到位的问题只在非管理员身上现形**，
 验收要用它再走一遍，管理员那边永远是绿的。
