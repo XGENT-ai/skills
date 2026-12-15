@@ -16,8 +16,8 @@
 
 | 能力 | 当前工具 |
 | --- | --- |
-| read | `workflow_list,workflow_get,instance_list,instance_get,ci_project_list,ci_build_get` |
-| run | `instance_start,instance_cancel,ci_build_start` |
+| read | `workflow_list,workflow_get,instance_list,instance_get` |
+| run | `instance_start,instance_cancel` |
 | author | `template_list,action_catalog,workflow_create,workflow_update_draft,workflow_validate` |
 | publish | `workflow_publish` |
 
@@ -39,9 +39,9 @@ tools/call 需同时检查 HTTP、JSON-RPC error、result.isError；对象数据
 
 ## 受控项目构建
 
-1. `ci_project_list {}` 发现本人获授权的 projectKey 和交付类型，不自行登记／猜测项目。
-2. `ci_build_start {projectKey,commit,version,idempotencyKey}`：commit 为完整 40 位小写 SHA；version 为该提交 `ci-build.sh --version` 的三段数值版本。固定请求并保存返回 instanceId／instancePath。
-3. **至少间隔 20 秒**调用 `ci_build_get {instanceId}`。实例状态、双架构分支与最终产物身份都需核验；只有 `buildComplete:true` 才表示登记要求的构建／最终发布全部成功，单分支或单次上传成功不够。
-4. 待确认时从 instancePath 回宿主回查原任务。同键重放只回原实例；显式新 attempt 或新运行必须符合用户意图。取消／撤回失败不证明没有产物，不能盲目重推。
+CI 构建是普通 Workflow 流程，没有 `ci_*` 专用工具或另一套身份闸。项目根目录提供普通文件 `ci-build.sh`：`--version` 输出三段版本，`--build` 生成带 commit/version OCI 标签的本地单架构镜像；runner 核验身份后统一推送，项目脚本不直接碰 registry 凭证。
 
-受控项目只能经 ci_build_start 发起；普通 instance_start、Open API、event、schedule、subflow 都受 `CI_GATE_REQUIRED` 保护，不能拿其中一个作为旁路。普通无人值守自动化仍用服务态 Open API；不要假定受控项目构建也接受相同凭据。
+1. 用 `action_catalog {target:"task-gateway"}` 核对 `ci.image.build.amd64`／`ci.image.build.arm64` 的真实输入、输出、目标服务和凭证能力。已有构建流程时用 `workflow_get` 核对不可变版本和发起表单；新建流程先校验再发布，引用凭证集的流程只能由租户管理员发布。
+2. 用普通 `instance_start` 发起，input 按表单提供完整 40 位 commit 和与该提交 `ci-build.sh --version` 相同的 version。发版流程的幂等键约定为 `<repo>:<commit>:<version>:<releaseMode>`；只构建镜像时也应使用能区分明确业务意图的稳定键。
+3. 有上限地轮询 `instance_get`。实例到 completed 后，继续核对动作输出中的 `image,tag,digest,platform,commit,version,reused,startedAt,finishedAt`；平台、提交和版本必须与请求一致，digest 非空。`reused=true` 表示相同身份复用，未重新构建。
+4. `preflight` 只构建和检查，不提交 App 发布提案；`pending_review` 只是治理提交成功，不是已上线。失败或待确认时先查原实例与执行面结果，不反复发起；同键重放只回原实例，显式新 attempt 才使用新键。

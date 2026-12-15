@@ -54,4 +54,4 @@ when_to_use: "用户会说「这个流程该用 workflow 还是 agent + skill」
 
 ## 维护依据
 
-按 `xgent-ai-workflow-service` 提交 `bd6c357`、manifest `0.9.2`（2026-10-16）核对。本目录可整体导出，所有必读参考都随包携带。维护时若有源码，优先核对 `crates/workflow-server/src/http/{mod,auth,mcp}.rs`、`http/mcp/tools.rs`、`domain/{open,events,instances,workflows,ci}.rs`、`portal/actions.rs` 与 `engine/yaml.rs`；完整动作契约见源仓 `docs/contracts/workflow-action-contract-v1.md`。这些路径仅是维护线索，不是使用依赖。目标环境可能落后于源码，需单独验证能力。
+按 `xgent-ai-workflow-service` 提交 `44cdc3a`、manifest `0.12.4`（2026-12-15）核对。本目录可整体导出，所有必读参考都随包携带。维护时若有源码，优先核对 `crates/workflow-server/src/http/{mod,auth,mcp}.rs`、`http/mcp/tools.rs`、`domain/{open,events,instances,workflows}.rs`、`portal/actions.rs` 与 `engine/yaml.rs`；完整动作契约见源仓 `docs/contracts/workflow-action-contract-v1.md`。这些路径仅是维护线索，不是使用依赖。目标环境可能落后于源码，需单独验证能力。
