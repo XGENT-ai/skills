@@ -178,17 +178,25 @@ query为1–128个Unicode字符且非全空白；count为1–50整数、默认10
 | `/v1/audio/speech` | JSON model,input；可选voice,response_format,speed,group，不用旧speech.text/voiceId包装 |
 | `/v1/videos/generations` | JSON model,prompt；可选duration秒、size,aspect_ratio,seed,negative_prompt,group，不是durationSec |
 
+MiniMax 渠道使用租户逻辑模型名：
+
+- `asr-1.0` 走转写表单，省略 temperature；json、verbose_json 返回 JSON，srt、vtt 从 `text` 取字幕。
+- 长文本在合成请求加 `long_form:true`，最多 100,000 计费字符（汉字计 2），建议 MP3。默认返回 202，凭 `id` 后台查 `GET /v1/tasks/{id}`；限时等待用 `Prefer: wait=N`。仅传 Prefer 不会启用长文本。低延迟朗读使用 WebSocket。
+- 实时合成用服务端 WebSocket `/v1/audio/speech/stream?model=<逻辑模型>&mode=bidi`（`stream` 整段或 `bidi` 碎片），握手带 Bearer 头，不带幂等键和 Prefer。等 `session.created` 后发送 `{"type":"input_text","text":"你好。"}`，可多次，累计最多 9,999 字；以 `{"type":"input_done"}` 收尾。按序收二进制音频直到 `response.done`。没有任务回读，异常断开不自动重试。
+- H3 视频可加 `generate_audio` 布尔值，`first_frame`、`last_frame` 与参考数组 `reference_images`、`reference_videos`、`reference_audios` 二选一。素材为公网 HTTPS 地址，数组各限 9/3/3 项，合计最多 12 项。
+
 不向所有模型强塞seed、尺寸、负面提示词或格式；图生图传标准文件部分，不用旧references包装。
 
 | 调用 | 不带Prefer | respond-async | wait=N |
 | --- | --- | --- | --- |
 | 图片 | 200 `{created,data:[{b64_json}]}`；response_format=url则data中为网关资源url | 202任务 | 限期内完成为200图片，否则202任务 |
-| 语音 | 200音频字节 | 202任务 | 限期内完成为200音频，否则202任务 |
+| 普通语音 | 200音频字节 | 202任务 | 限期内完成为200音频，否则202任务 |
+| 长文本语音 | 202任务 | 202任务 | 限期内完成为200音频，否则202任务 |
 | 视频 | 202任务 | 202任务 | 完成为200任务对象，否则202任务；都不是视频字节 |
 
 生成成功头带X-Gateway-Task-Id和X-Gateway-Request-Id；应用偏好后带Preference-Applied。默认同步等待预算耗尽为504 TASK_RUNNING，从error.details.taskId续查，见[恢复规则](recovery.md)。
 
-API Key的allowTasks=false拒绝视频以及图片/语音的respond-async、wait=N；仍可同步图片/语音，查询其自己的任务、下载、ACK及取消，不能拦住同步超时后的恢复。allowRealtime另约束实时协议。
+API Key的allowTasks=false拒绝视频、长文本合成以及图片/语音的respond-async、wait=N；仍可同步图片/语音，查询其自己的任务、下载、ACK及取消，不能拦住同步超时后的恢复。allowRealtime另约束实时协议。
 
 ## 请求示例
 
