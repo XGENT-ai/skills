@@ -446,18 +446,13 @@ manifest 里带**值**的 `deployDescriptor.env` 提交即拒（防生产密钥�
 
 ### 服务怎么绑到键
 
-**按约定名命名，平台就能自动供给**：库连接串写 `<PREFIX>_DATABASE_URL`、Redis 写 `REDIS_CONN_STRING`。
-再在 `requiredServices` 里声明你要哪条服务（`name` 是平台侧登记的服务名，问平台管理员）：
+**PostgreSQL 只声明连接串键，不指定实例。** 在 `requiredEnv` 列出 `<PREFIX>_DATABASE_URL`，首次供给时由目标品牌的平台管理员确认默认档案或另选。`postgres:main` 中的 `main` 是具体服务名，不是默认值。下面的 `wish-list` 还需要 Redis，两个约定键都无需点名服务：
 
 ```jsonc
 "requiredEnv": [
   "PORTAL_INTROSPECT_URL", "API_BASE_URL", "PORTAL_BASE_URL",
   "WISH_LIST_SA_CLIENT_ID", "WISH_LIST_SA_CLIENT_SECRET",
   "WISH_LIST_DATABASE_URL", "REDIS_CONN_STRING"
-],
-"requiredServices": [
-  { "kind": "postgres", "name": "main" },
-  { "kind": "redis",    "name": "main" }
 ],
 "deployDescriptor": {
   "image": "wish-list:1.4.2",
@@ -467,16 +462,13 @@ manifest 里带**值**的 `deployDescriptor.env` 提交即拒（防生产密钥�
 }
 ```
 
-批准时平台按登记的那条服务替你建库、生成专用角色与连接串，注进约定名那个键；值加密保管在平台侧，
+批准时平台按选定的档案替你建库、生成专用角色与连接串，注进约定名那个键；值加密保管在平台侧，
 **永远不回显给任何人**，换版时注入。
 
 - **`requiredServices` 的每一条只能带 `name` / `kind` / `note` / `envKey`**，多一个字段整份清单会被拒收
   （`VALIDATION_FAILED`）—— 别往里加自定义键。
-- 连 `requiredServices` 都不写、只在 `requiredEnv` 里写了约定名 ⇒ 用该类型的**缺省服务**，一样能供给。
-- **键名不按约定来（例如 `ZO_META_POSTGRES_DSN` 这种上游定死的名字）⇒ 用 `envKey` 显式绑定**：
-  `{ "kind": "postgres", "name": "main", "envKey": "ZO_META_POSTGRES_DSN" }`，批准时照样自动供给。
-  `envKey` 只对 postgres / redis 这类单键服务有效（kafka / 对象存储 / http 不支持）。不绑定的话，
-  平台管理员要在审批屏上手选一条服务取值，每次发版多等一轮；预检会对这类键给你一条 warn。
+- **镜像键名固定**：在 `requiredEnv` 保留实际键名。含 `POSTGRES` 或以 `DATABASE_URL` 结尾的键，首次缺值时由管理员在「从平台服务取值」选择 PostgreSQL 档案。不要为消除预检提醒添加具名绑定。
+- **撤回旧声明**：保留连接串键，显式提交移除 PostgreSQL 条目后的 `requiredServices` 数组，保留其他服务；若已空则写 `[]`。省略字段会沿用旧声明，只删 `name` 会校验失败。撤回不改绑已有库，也不迁移数据。
 
 ### 对象存储：应用池直供 S3 五键
 
@@ -565,13 +557,13 @@ manifest 里带**值**的 `deployDescriptor.env` 提交即拒（防生产密钥�
   显式 redeploy 用于强制重建；同 tag 覆盖镜像仍不是可追踪的发版方式。实际运行事实与网关回执要分别核对。
 - **`deployRequirements` / `requiredServices` 也是治理档，而且是【闸】。** 前者说「我的后端要跑在
   什么样的机器上」（地域 / 规格档位下限 / 要不要 GPU / 必须同时属于哪些**命名**网络），后者说
-  「我运行需要哪些外部服务」（`(kind, name)` 二元组）。批准那一刻门户按目标环境**当时**的资源池与
+  「我依赖哪些具名服务」（`(kind, name)` 二元组）。批准那一刻门户按目标环境**当时**的资源池与
   已登记服务清单逐条比对，不满足就**拒绝生效**、提案留在待审队列 —— 平台侧登记或调整之后重新批准
   即可，你不用重新提交。
 
   ```jsonc
   "deployRequirements": { "region": ["ap-shanghai"], "size": "m", "network": ["cube-prod"] },
-  "requiredServices": [{ "name": "main", "kind": "postgres", "envKey": "ZO_META_POSTGRES_DSN" }]
+  "requiredServices": [{ "kind": "http", "name": "internal-api" }]
   ```
 
   三条约束：① **只写名字与档位** —— 网段 / IP / URL / 端口一律提交即拒（那是部署环境的事实，同一份
@@ -579,7 +571,7 @@ manifest 里带**值**的 `deployDescriptor.env` 提交即拒（防生产密钥�
   提交即拒）；③ **被拒时你只收到一句泛化的「当前环境不满足…，提案已转入待审核队列」** —— 逐维
   原因、池里有哪些地域、最大档位、机器名都只在平台控制台，要知道差在哪找目标环境的运维。
   首次通过时门户会把**落点固定**在命中的那台机器上，此后不再自动迁移。
-  `envKey` 规则见上文：只对 postgres / redis 这类单键服务有效，批准时供给到该键。
+  `envKey` 只对 postgres / redis 这类单键服务有效；它指定注入键，不会取消对服务名的匹配。
 
 服务账号的标识与密钥（`<PREFIX>_SA_CLIENT_ID` / `<PREFIX>_SA_CLIENT_SECRET`）你不用管也不用要：
 批准注册时门户随机签发、**由平台保管并在换版时注入你的容器**，没有任何人需要把它抄进 envFile。

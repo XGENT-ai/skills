@@ -154,7 +154,7 @@ App 需要一个 PostgreSQL 库时，用连接串键名表达需求，不需要�
 { "requiredEnv": ["ORDER_WORKER_DATABASE_URL"] }
 ```
 
-- **开发者**：镜像读取此键，不提交连接串，也不在 `requiredServices` 写 `postgres:main` 或 `postgres:apps`。它们是环境里的名字，不是清单约定。当前 `requiredServices` 条目必须有 `name`，不要改成只写 `{"kind":"postgres"}`。
+- **开发者**：镜像读取此键，不提交连接串，也不在 `requiredServices` 写 `postgres:main` 或 `postgres:apps`。冒号后是品牌自行登记的服务名。写 `main` 就要求该品牌有名为 `main` 的 PostgreSQL 服务，即使有其他默认档案也不能替代。当前 `requiredServices` 条目必须有 `name`，不要改成只写 `{"kind":"postgres"}`。
 - **平台管理员**：首次供给时，在「发布审核」找到该键，确认本品牌的默认 PostgreSQL 档案，或在「从平台服务取值」选择可从 App 落点连接的 PostgreSQL 档案并执行取值。没有可用档案先在本品牌配置，不让 App 为每个品牌改清单。平台供给连接串，后续发布复用。
 - **固定键名的镜像**：若镜像只能读取 `ZO_META_POSTGRES_DSN` 这类带 `POSTGRES` 的键，就在 `requiredEnv` 列真实键名，由审批人在该键上选择 PostgreSQL 档案。
 - **从旧清单迁移**：若旧版已点名实例，新提案保留实际消费的连接串键，并显式提交去掉该 PostgreSQL 条目后的 `requiredServices` 数组，仅剩这一项时写 `[]`；省略字段会沿用已生效的声明。撤回名字不会迁移数据或改绑已有库。

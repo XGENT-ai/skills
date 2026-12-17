@@ -105,7 +105,7 @@ addEventListener('xgent:cli-binding', ({ detail: port }) => {
 4. App 后端对每次选择重新 inspect，按该用户在本租户的当前资格与 `scopes` 校验实际范围；只读选择不得要求写权限。先按本次 `credentialId` 和目标幂等提交本地策略，再用同一 SA Basic 与 `{ticket}` 调 `POST /api/tokens/cli-binding/confirm`。同一绑定的重试不扩大范围；不得采用最后一次选择、空选代表全部、或另外签一把钥匙。失败不报告保存成功。
 5. App 的 `return` 仅提示原页读取 `GET /api/me/access-keys/:id/bindings`。未发现该目标已确认时仍停留设置；确认后由用户完成原申请。跳过会摘除该目标并让其未过期票据失效，整次取消撤销 pending。完成时重新检查安装、同意和 scope；零目标、过期或会话主体变化均不交付可用密钥。明文只在原授权页和原回环回调中出现，不通过 App 或 port 传送。
 
-验收从真实 `/cli/auth` 选只读目标，用同一把 key 验所选资源可读、未选资源拒绝、写入拒绝；再验未确认返回、跳过单个目标、整次取消和过期。门户仓的 `apps/api/scripts/verify-cli-binding-browser.ts` 是隔离 App 夹具，不替代 App 自身的业务联验。
+验收从真实 `/cli/auth` 选只读目标，用同一把 key 验所选资源可读、未选资源拒绝、写入拒绝；再验未确认返回、跳过单个目标、整次取消和过期。`apps/api/scripts/verify-cli-binding-browser.ts` 是门户仓内的隔离 App 夹具，外部 App 仓库不包含该脚本，仍须自行联验业务范围。
 
 ## App 直接委托签发
 

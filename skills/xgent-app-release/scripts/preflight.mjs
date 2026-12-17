@@ -405,14 +405,15 @@ if (!manifestPath) {
       .map((e) => (typeof e === "string" ? e : typeof e?.key === "string" ? e.key : null))
       .filter(Boolean);
     // requiredServices[].envKey 显式绑定过的键，平台照样自动供给，不算「供给不到」。
-    const BOUND = new Set((Array.isArray(mf.requiredServices) ? mf.requiredServices : []).map((s) => s?.envKey).filter((k) => typeof k === "string"));
+    const services = Array.isArray(mf.requiredServices) ? mf.requiredServices : [];
+    if (services.some((s) => s?.kind === "postgres"))
+      warn(`requiredServices 指定了 PostgreSQL 实例，服务名因品牌而异。请在 requiredEnv 声明连接串键，由平台管理员选派实例。撤回旧声明时显式提交移除 PostgreSQL 后的服务数组，保留其他服务；空数组写 []。`);
+    const BOUND = new Set(services.map((s) => s?.envKey).filter((k) => typeof k === "string"));
     const unbound = envKeys.filter((k) => /(DATABASE_URL|_DSN|POSTGRES|REDIS)/.test(k) && !CONVENTIONAL.has(k) && !BOUND.has(k));
     if (unbound.length)
       warn(
         `这几个键看着是库 / Redis 连接串，但平台自动供给不到它们：${unbound.slice(0, 4).join(" ")}${unbound.length > 4 ? " …" : ""}` +
-          `\n      → 改用约定名就零手填：${PREFIX ? `${PREFIX}_DATABASE_URL` : "<PREFIX>_DATABASE_URL"} / REDIS_CONN_STRING；` +
-          `名字改不了（上游定死）就在 requiredServices 里用 envKey 绑定：{ "kind": "postgres", "name": "main", "envKey": "${unbound[0]}" }。` +
-          `\n      不改也能发 —— 只是平台管理员要在审批屏上逐个手选服务取值，多等一轮。`,
+          `\n      → 约定名：${PREFIX ? `${PREFIX}_DATABASE_URL` : "<PREFIX>_DATABASE_URL"} / REDIS_CONN_STRING。镜像键名固定时保留实际键名，由平台管理员在发布审核中供给；不要为此指定 PostgreSQL 实例。`,
       );
 
     if (!errs.some((m) => m.startsWith(`manifest.`) || m.startsWith(`${manifestPath} `)))

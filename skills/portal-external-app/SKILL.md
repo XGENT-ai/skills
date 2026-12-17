@@ -33,7 +33,7 @@ description: '用于开发、接入或排查 XGENT Portal App，以及开发计�
 | 业务模板、字典、流程等应用业务设置 | App 内设置页，由 ACL 授权 |
 | 用户偏好 | 按用户保存，不写全平台环境变量 |
 
-**PostgreSQL 实例由目标品牌的平台管理员分配。** App 只需一个 PostgreSQL 库时，在 `requiredEnv` 声明镜像读取的 `<PREFIX>_DATABASE_URL`，不在 `requiredServices` 点名实例。首次供给时管理员在发布审核中确认本品牌默认档案或另选；清单示例与旧声明撤回见[交付与环境供给](references/external-delivery.md#postgresql实例由平台分配)。
+**PostgreSQL：App 声明连接串键，目标品牌的平台管理员选派实例。** 新清单在 `requiredEnv` 列出镜像读取的 `<PREFIX>_DATABASE_URL`，不添加 PostgreSQL 服务条目。预检时同时查 `requiredServices`：`kind: postgres` 的 `name` 是具体服务名，`main` 不代表默认档案。不要照搬其他服务或一盒的名字。已有点名时按[交付与环境供给](references/external-delivery.md#postgresql实例由平台分配)核对实际键名并显式撤回。
 
 业务参数先给代码默认值；只有平台决定、全租户共用且确需在部署时固定的参数，才可列入 `requiredEnv` 并写 `requiredEnvNotes`。可从 SDK/门户基址推导的身份、语言、主题与服务地址不另设人工配置。配额/套餐走平台治理。
 
