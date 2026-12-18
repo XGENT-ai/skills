@@ -1,7 +1,7 @@
 ---
 name: agi-mode
-argument-hint: "<任务描述> 或 复盘 / reflect [材料/范围/沉淀目标] 或 sdlc [流程/阶段/问题] 或 init-sdlc [PRD/计划/范围] 或 what-next [查询/更新] [PRD/计划/范围]"
-description: "显式启用 AGI 模式、问题不知如何推进或需要自进化时使用；咨询查询只读。通用问题助手，以证据闭环解决问题，通过复盘、评测与迭代持续改进方法和能力。"
+argument-hint: "<task> | 复盘 / reflect [material/scope/learning goal] | sdlc [workflow/stage/question] | init-sdlc [PRD/plan/scope] | what-next [query/update] [PRD/plan/scope]"
+description: "Use explicit AGI mode for open-ended problems or self-improvement. Consultations are read-only. Solve tasks with verifiable evidence and improve methods through reflection, evaluation and iteration."
 disable-model-invocation: true
 ---
 

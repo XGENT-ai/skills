@@ -1,7 +1,7 @@
 ---
 name: apply-doc-review
-argument-hint: "<文档评审报告> [原文路径] [上轮报告/处置记录] [修复/仅复核] [问题ID/范围]"
-description: 用于按评审报告修订 PRD、开发计划或复核修订效果；不用于代码修复、计划实施或从零写文档。核实 review-prd、review-dev-plan 意见，按模式改稿或仅复核并回写处置。
+argument-hint: "<document review report> [source path] [prior report/record] [revise/recheck only] [issue IDs/scope]"
+description: "Apply PRD or dev plan review findings or verify revisions; not for code, implementation or new drafts. Check review-prd or review-dev-plan findings and record dispositions in the requested mode."
 disable-model-invocation: true
 ---
 
@@ -268,7 +268,7 @@ RULE @readiness_verdict:
 
 | 文档 | 判定 | 下一步 |
 | --- | --- | --- |
-| PRD | 可交接 | `dev-plan <PRD 路径> P1`：按 PRD 分期逐期出计划，列出全部期次及各期用户价值；未分期时省略期次 |
+| PRD | 可交接 | `dev-plan <PRD 路径> P1`：按 PRD 分期逐期出计划，列出全部期次及各期用户价值。新界面或复杂交互尚无适用确认稿且未明确跳过时，计划前另给可选 `ui-prototype <PRD 路径> P1`；未分期时省略期次 |
 | PRD | 仍需修订 / 待补证或决策 | 列出剩余项及所需决定或证据；补齐后再次 `apply-doc-review <报告路径>`，需要独立复核时 `review-prd <PRD 路径>` |
 | 开发计划 | Ready | `/goal 按 <计划路径> 开发` |
 | 开发计划 | Blocked | `resolve-blocked <计划路径>`：逐项解除剩余阻塞 |
