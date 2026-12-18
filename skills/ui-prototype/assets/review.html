@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原型看稿</title>
+<style>
+  * { box-sizing: border-box }
+  :root { font: 14px/1.6 system-ui, sans-serif; color: #1a253a; --ink: #244cc2; --mark: #bc3050; --line: #d9dfea }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column }
+  header, nav, footer { display: flex; gap: 8px; align-items: center }
+  header { padding: 10px 16px; background: white; border-bottom: 1px solid var(--line); justify-content: space-between; flex-wrap: wrap }
+  strong { font-size: 15px }
+  #version { color: var(--ink); font-weight: 700; margin-right: 8px }
+  nav { gap: 4px; padding: 3px; border-radius: 11px; background: #f1f4fa }
+  button, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 8px; background: white }
+  button { cursor: pointer; font-weight: 600; min-height: 38px; padding: 6px 13px; display: inline-flex; gap: 6px; align-items: center; justify-content: center }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid #4971ee; outline-offset: 2px }
+  nav button { background: none; border: 0; min-height: 36px; color: #45536b }
+  nav button[aria-pressed=true] { background: white; color: var(--ink); box-shadow: 0 2px 5px #20305026 }
+  nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  .primary { color: white; border-color: var(--ink); background: var(--ink) }
+  #remove { margin-right: auto; color: #ac1935; border: none }
+  @media (hover:hover) { button:hover { filter: brightness(.94) } nav button:hover { color: var(--ink) } }
+  button:active { filter: brightness(.87) }
+  button:disabled { cursor: default; opacity: .6 }
+  main { position: relative; flex: 1; min-height: 0 }
+  iframe, #layer { position: absolute; inset: 0; width: 100%; height: 100%; border: 0 }
+  #layer { touch-action: none; cursor: crosshair; user-select: none }
+  #layer > svg { width: 100%; height: 100%; pointer-events: none; display: block }
+  #layer rect, #layer line { stroke: var(--mark); stroke-width: 2.5; fill: #bc305010 }
+  #layer #hover { stroke-dasharray: 5 3; stroke-width: 1.5 }
+  .pin { position: absolute; transform: translate(-50%,-50%); padding: 0; min-width: 28px; min-height: 28px; border-radius: 20px; border: 2px solid white; background: var(--mark); color: white; box-shadow: 0 2px 6px #17264444 }
+  dialog { width: min(420px, calc(100% - 24px)); max-height: calc(100dvh - 28px); padding: 20px; border-radius: 15px; color: inherit; border: 0; box-shadow: 0 10px 32px #0e193329 }
+  dialog::backdrop { background: #101f392e }
+  h2 { font-size: 17px; line-height: 1.4; margin: 0 0 12px }
+  textarea { padding: 10px 12px; width: 100%; display: block; resize: vertical; min-height: 84px; font-size: 16px }
+  footer { justify-content: flex-end; margin-top: 16px; flex-wrap: wrap }
+  #items { max-height: 48dvh; overflow: auto }
+  #items button { width: 100%; text-align: left; display: block; border: none; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 4px; overflow-wrap: anywhere; white-space: pre-wrap; font-weight: 400 }
+  #items b { display: block; font-size: 13px; color: var(--ink) }
+  #status, #location { color: #516079; overflow-wrap: anywhere; margin: 4px 0 12px }
+  [hidden] { display: none !important }
+  @media (max-width: 740px) {
+    header { padding: 8px 10px }
+    nav { order: 1; width: 100% }
+    nav button { flex: 1; padding: 6px 2px; gap: 4px; min-height: 40px }
+    dialog { padding: 14px }
+    footer button { padding-inline: 10px }
+  }
+  @media (max-width: 365px) { nav svg { display: none } }
+</style>
+<header>
+  <strong><span id="version">VERSION_ID</span>原型看稿</strong>
+  <nav aria-label="看稿工具">
+    <button data-tool="play" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 3l15 10-7 1-3 7z"/></svg>体验</button>
+    <button data-tool="point" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M19 10q0 5-7 12Q5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>点选</button>
+    <button data-tool="box" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" stroke-dasharray="4 3"/></svg>框选</button>
+    <button data-tool="arrow" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20L20 4M7 4h13v13"/></svg>箭头</button>
+  </nav>
+  <button id="review">批注 <span id="count">0</span></button>
+</header>
+<main>
+  <iframe title="原型" srcdoc="PROTOTYPE_HTML"></iframe>
+  <div id="layer" hidden>
+    <svg><defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#bc3050"/></marker></defs><g></g></svg>
+  </div>
+</main>
+<dialog id="editor" aria-labelledby="label">
+  <form>
+    <h2><label for="note" id="label">添加批注</label></h2>
+    <p id="location"></p>
+    <textarea id="note" rows="3" autofocus required maxlength="2000" placeholder="想改哪里，或保留什么？"></textarea>
+    <footer><button id="remove" type="button">删除</button><button id="cancel" type="button">取消</button><button class="primary" id="save">保存</button></footer>
+  </form>
+</dialog>
+<dialog id="summary" aria-labelledby="heading">
+  <h2 id="heading">本轮批注</h2>
+  <div id="items"></div>
+  <p id="status" role="status"></p>
+  <footer><button id="back">返回</button><button id="download">导出批注</button><button class="primary" id="submit">提交给 Agent</button></footer>
+</dialog>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const frame = $('iframe'), layer = $('#layer'), shapes = $('#layer g');
+const editor = $('#editor'), summary = $('#summary'), note = $('#note');
+const version = $('#version').textContent, sha256 = 'SOURCE_HASH';
+const names = { point: '点选', box: '框选', arrow: '箭头' };
+const items = [];
+let tool = 'play', next = 1, draft, drag, dirty = false;
+let online = 'REVIEW_MODE' === 'serve';
+let submitted;
+
+function describe(el) {
+  const text = el.getAttribute('aria-label') || (el.matches('input,textarea,select,[contenteditable]') ? el.getAttribute('placeholder') : el.innerText) || '';
+  return text.trim().replace(/\s+/g, ' ').slice(0, 60);
+}
+function targetAt([x,y]) {
+  const el = frame.contentDocument.elementFromPoint(x,y);
+  return el?.closest('button,a,input,select,textarea,[role=button]') || el;
+}
+function anchor(el) {
+  if (!el) return '';
+  const path = [];
+  for (let node = el; node && node.tagName !== 'BODY'; node = node.parentElement) {
+    if (node.id) { path.unshift('#' + CSS.escape(node.id)); break; }
+    path.unshift(node.localName + ':nth-child(' + (Array.prototype.indexOf.call(node.parentNode.children,node)+1) + ')');
+  }
+  return path.join(' > ');
+}
+function scrollParents(el) {
+  const containers = [];
+  for (let node = el; node && node !== node.ownerDocument.scrollingElement; node = node.parentElement) {
+    if (node.scrollLeft || node.scrollTop) containers.push({target: anchor(node), scroll: [node.scrollLeft, node.scrollTop]});
+  }
+  return containers;
+}
+function view() {
+  const doc = frame.contentDocument;
+  const visible = selector => [...doc.querySelectorAll(selector)].find(el =>
+    el.getClientRects().length && getComputedStyle(el).visibility === 'visible' && !el.closest('[aria-hidden="true"]'));
+  const heading = visible('dialog[open] h2, [role=dialog] h2') || visible('h1');
+  return { viewport: [frame.clientWidth, frame.clientHeight], scroll: [frame.contentWindow.scrollX, frame.contentWindow.scrollY],
+    scene: doc.body.dataset.prototypeState || (heading && describe(heading)) || doc.title };
+}
+function shape(kind, attrs) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg',kind);
+  for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);
+  shapes.append(node);
+}
+function draw({ tool, from:[x,y], to:[a,b] }) {
+  if (tool === 'box') shape('rect',{x:Math.min(x,a), y:Math.min(y,b), width:Math.abs(a-x), height:Math.abs(b-y), rx:3});
+  if (tool === 'arrow') shape('line',{x1:x,y1:y,x2:a,y2:b,'marker-end':'url(#head)'});
+}
+function hitPoint({tool, from, to}) {
+  return tool === 'box' ? from.map((v,i) => (v+to[i])/2) : to;
+}
+function render() {
+  $('#count').textContent = items.length;
+  $('#review').classList.toggle('primary',!!items.length);
+  shapes.replaceChildren();
+  layer.querySelectorAll('.pin').forEach(pin => pin.remove());
+  if (layer.hidden) return;
+  const current = view();
+  for (const item of items) {
+    if (item.scene !== current.scene || String(item.viewport) !== String(current.viewport) || String(item.scroll) !== String(current.scroll)) continue;
+    const el = targetAt(hitPoint(item));
+    if (anchor(el) !== item.target || (el && describe(el) !== item.label)
+      || JSON.stringify(item.containers) !== JSON.stringify(scrollParents(el))) continue;
+    draw(item);
+    const pin = document.createElement('button');
+    pin.className = 'pin'; pin.textContent = item.id; pin.title = item.comment;
+    pin.setAttribute('aria-label', `编辑批注 ${item.id}：${item.comment}`);
+    pin.style.left = `clamp(15px, ${item.from[0]}px, 100% - 15px)`;
+    pin.style.top = `clamp(15px, ${item.from[1]}px, 100% - 15px)`;
+    pin.onclick = () => edit(item);
+    layer.append(pin);
+  }
+  if (drag) draw(drag);
+}
+function select(mode) {
+  tool = mode; drag = null;
+  layer.hidden = tool === 'play'; frame.inert = !layer.hidden;
+  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed', b.dataset.tool === mode);
+  render();
+}
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => select(b.dataset.tool);
+window.onkeydown = e => { if (e.key === 'Escape' && !editor.open && !summary.open) select('play'); };
+window.onresize = () => { drag = null; render(); };
+function position(e) {
+  const r = layer.getBoundingClientRect();
+  return [Math.max(0, Math.min(frame.clientWidth-1, Math.round(e.clientX-r.left))),
+          Math.max(0, Math.min(frame.clientHeight-1, Math.round(e.clientY-r.top)))];
+}
+layer.onpointerdown = e => {
+  if (e.target !== layer || e.button !== 0 || !e.isPrimary) return;
+  layer.setPointerCapture(e.pointerId);
+  const from = position(e);
+  drag = { id: next, tool, from, to: from, ...view() };
+  render();
+};
+layer.onpointermove = e => {
+  if (!e.isPrimary) return;
+  if (drag && tool !== 'point') { drag.to = position(e); render(); }
+  if (tool !== 'point') return;
+  $('#hover')?.remove();
+  const rect = targetAt(position(e))?.getBoundingClientRect();
+  if (rect) shape('rect',{id:'hover',x:rect.x,y:rect.y,width:rect.width,height:rect.height,rx:4});
+};
+layer.onpointerleave = () => $('#hover')?.remove();
+layer.onpointercancel = () => { drag = null; render(); };
+layer.onpointerup = e => {
+  if (!drag || !e.isPrimary) return;
+  const item = drag; drag = null;
+  if (tool !== 'point') {
+    item.to = position(e);
+    const dx = Math.abs(item.to[0]-item.from[0]), dy = Math.abs(item.to[1]-item.from[1]);
+    if (tool === 'box' ? Math.min(dx,dy)<3 : dx+dy<6) return render();
+  }
+  const el = targetAt(hitPoint(item));
+  item.target = anchor(el);
+  item.containers = scrollParents(el);
+  item.label = el ? describe(el) : '';
+  edit(item);
+};
+function edit(item) {
+  draft = item;
+  $('#label').textContent = `${names[item.tool]}批注 ${item.id}`;
+  $('#location').textContent = item.tool === 'point' && item.label ? item.label : item.scene;
+  $('#remove').hidden = !items.includes(item);
+  note.value = item.comment || '';
+  $('#save').disabled = !note.value.trim();
+  editor.showModal();
+}
+note.oninput = () => $('#save').disabled = !note.value.trim();
+$('#cancel').onclick = () => editor.close();
+editor.onclose = render;
+$('#remove').onclick = () => { items.splice(items.indexOf(draft),1); dirty = items.length > 0; editor.close(); };
+$('form').onsubmit = e => {
+  e.preventDefault();
+  draft.comment = note.value.trim();
+  if (!items.includes(draft)) { items.push(draft); next++; }
+  dirty = true; editor.close();
+};
+function feedback() { return JSON.stringify({version,sha256,items},null,2); }
+$('#review').onclick = () => {
+  const list = $('#items'); list.replaceChildren();
+  for (const item of items) {
+    const row = document.createElement('button'), tag = document.createElement('b');
+    tag.textContent = `${item.id} · ${names[item.tool]} · ${item.scene} · ${item.viewport.join(' × ')}`;
+    row.append(tag, item.comment);
+    row.onclick = () => { summary.close(); edit(item); };
+    list.append(row);
+  }
+  showStatus();
+  $('#download').hidden = !items.length;
+  $('#download').classList.toggle('primary',!online);
+  $('#submit').hidden = !online || !items.length;
+  summary.showModal();
+};
+function showStatus() {
+  let message = '';
+  if (!items.length) message = '在原型上点选、框选或画箭头，写下意见。';
+  else if (submitted === feedback()) message = '本轮批注已提交。';
+  else if (submitted) message = '提交后有修改，请导出更新后的批注。';
+  else if (!online) message = '导出后，把文件发回对话。';
+  $('#status').textContent = message;
+}
+$('#back').onclick = () => summary.close();
+$('#download').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([feedback()],{type:'application/json'}));
+  link.download = `feedback-${version}.json`; link.click(); dirty = false;
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+};
+$('#submit').onclick = async () => {
+  const sent = feedback();
+  $('#submit').disabled = true;
+  try {
+    const res = await fetch('submit',{method:'POST',headers:{'Content-Type':'application/json'},body:sent});
+    if (!res.ok) throw new Error();
+    submitted = sent;
+    dirty = sent !== feedback();
+    showStatus();
+  } catch {
+    $('#status').textContent = '提交失败，批注还在。请导出后发回对话。';
+  }
+  online = false; $('#submit').hidden = true;
+};
+window.onbeforeunload = e => { if (dirty) { e.preventDefault(); e.returnValue = true; } };
+</script>
+</html>
