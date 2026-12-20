@@ -1,8 +1,8 @@
 ---
 name: prd
-argument-hint: "<需求描述或PRD> [范围] [输出路径] [仅文档/录入SPMS]"
-description: 用于撰写、修订、拆分或录入产品需求；仅评审用 review-prd，技术方案用 dev-plan，测试用例用 test-plan。产出目标、FR/NFR、场景与 UAT 条件，可录入 SPMS。
-when_to_use: "用户会说「写个 PRD」「补一下验收标准」「把需求录到 SPMS」时。"
+argument-hint: "<requirements or PRD> [scope] [output path] [document only/enter in SPMS]"
+description: "Draft, revise, split or enter PRDs; not for review alone, technical plans or test cases. Define goals, FR/NFR, scenarios and UAT criteria. Use review-prd, dev-plan or test-plan for adjacent tasks."
+when_to_use: "Requests to write a PRD, refine acceptance criteria or enter requirements in SPMS."
 ---
 
 # prd · 面向 SPMS 生命周期的需求撰写
@@ -313,7 +313,7 @@ OUTPUT:
 - **文档落盘**:PRD → `docs/PRD-<大写代号>.md`(代号按能力域取);下游开发计划 → `goal/<大写代号>.md`，模板遵循 dev-plan 当前约定。**两侧代号互不绑定**——PRD : 计划是**多对多**(既拆也合),靠 `FR-N`/`NFR-N` key 串联(SPMS 侧即 `plan_create(requirementKeys)`,同项目内)。
 - **平台硬约束**(需求侧口径,该进 NFR 就进):多租户隔离(全表 `tenantId`);业务状态一律 200 + `{ok,data}`;列表服务端分页 `Page<T>`;三语 i18n(zh-CN/en/zh-TW);字典表 `sort` 规范;前端两步法(`phoenix-ui` 设计 + 真浏览器验证)。
 - **已知坑来源**:当前 agent 提供的本项目记忆(若有,先看 `MEMORY.md` 索引)、根 `CLAUDE.md`、`goal/*-PROGRESS.md`。
-- **下游**:PRD 定稿后接 `dev-plan` skill 出开发计划,再由计划拆 Issue 进迭代;接 `test-plan` skill 将场景状态与验收条件展开为测试用例。
+- **下游**:PRD 定稿后可先体验并确认 UI 原型，再接 `dev-plan` skill 出开发计划,再由计划拆 Issue 进迭代;接 `test-plan` skill 将场景状态与验收条件展开为测试用例。
 
 ## 项目状态回写
 
@@ -326,7 +326,7 @@ OUTPUT:
 ```formal
 RULE @final_reply:
   MUST: ["交付后给明确下一步；仅文档、未落库、已同步台账、草稿/待评审均不免除，状态本身不是行动建议",
-         =>[no_blocking_questions, "建议可选 review-prd <PRD 路径>；用户已跳过或评审通过则 dev-plan <PRD 路径> P1，之后各期同理"],
+         =>[no_blocking_questions, "建议可选 review-prd <PRD 路径>；用户已跳过或评审通过则 dev-plan <PRD 路径> P1，之后各期同理。新界面或复杂交互尚无适用确认稿、用户未跳过原型时，在计划前另给可选 ui-prototype <PRD 路径> P1；未分期省略期次"],
          =>[blocking_questions_remain, "下一步先拍板，列具体事项、推荐与影响，不提示进入开发计划"],
          "用当前客户端实际调用写法，如 Codex $review-prd / $dev-plan、Claude Code /review-prd / /dev-plan，填真实路径及期次，不留占位"]
   MUST_NOT: "把下游建议当作自动执行未授权评审、规划或实现的许可"

@@ -1,7 +1,7 @@
 ---
 name: review-ui
 argument-hint: "[plan] [URL/route] [design/target image] [prior report] [recheck/rebaseline] [unit/scope] [threshold] [report path]"
-description: Review or recheck implemented UI/UX for acceptance, not code, fixes or new designs. Independently assess visual quality and whether users can complete tasks unaided, reusing valid evidence.
+description: "Review implemented UI/UX or recheck repairs; not for code review, fixes or new designs. Independently judge visual quality and unaided task completion from real evidence, reuse valid captures and report acceptance gaps."
 disable-model-invocation: true
 ---
 
@@ -75,14 +75,15 @@ RULE @tool_independence:
 
 WORKFLOW @review_ui:
   DO: [read_applicable_rules_and_goal_sources,
-       resolve_prefix_round_and_existing_loop_history,
+       resolve_prefix_round_history_and_unmerged_errata,
        prepare_artifact_ignore_rules_before_services_and_version_record,
        locate_or_create_target_package_and_compute_fingerprint,
        resume_unfinished_round_or_allocate_next_report_round,
        plan_incremental_evidence_then_run_checks_and_capture_representative_states,
        dispatch_blind_ux_walk_for_units_with_main_flows_when_walker_detected,
        run_phoenix_critique_assistance_when_available,
-       conduct_independent_judgment_using_allowed_materials,
+       inspect_current_ui_before_prior_judgments,
+       independently_recheck_and_score_allowed_evidence,
        save_raw_judgments_and_merged_judge_record,
        merge_page_checks_then_read_full_history_repairs_and_threshold,
        adjudicate_with_required_confirmation_and_contract_rules,
@@ -190,6 +191,17 @@ RULE @capture_coverage:
          honor_user_limited_scope_and_mark_other_cells_unreviewed]
   MUST_NOT: cherry_pick_flattering_angles_or_data
 
+RULE @layout_evidence:
+  MUST: |
+    按采集合同「空间关系实测」检查首轮及受影响布局，按实际容器和结构选取无遮挡代表帧。
+    独立评审按 judge.md 先逐区观察，再读旧结论；主 agent 的实测与判读只进裁定。
+    两项均不依赖 Phoenix；无横溢或扫描无命中不能代替。
+
+RULE @copy_audience:
+  MUST: |
+    按采集合同「主 agent 例行 UI 检查」逐屏核对说明文字写给谁，排查开发、设计与交付说明混入产品。
+    报告按单元列出实际检查的状态与发现，独评另按自身材料判断，同一问题只登记一次。
+
 RULE @capture_authenticity:
   MUST: [real_product_provenance_for_each_image_with_explicit_source_round,
          follow_target_and_capture_authenticity_contract,
@@ -252,7 +264,7 @@ RULE @independent_judge:
          dispatch_and_recheck_using_judge_reference,
          give_task_from_target_then_frames_before_records,
          restrict_materials_to_judge_allowlist,
-         provide_relevant_previous_judgments_and_on_demand_comparison_images,
+         defer_prior_judgments_and_comparisons_until_current_observations,
          judge_opens_only_listed_materials]
   MUST_NOT: |
     向评审提供代码、diff、提交说明、修复记录、修复者自述、完整报告、
@@ -268,7 +280,8 @@ RULE @single_context_fallback:
   WHEN: subagent_unavailable_or_judge_cannot_open_images
   MUST: |
     当前对话未参与此界面实现或修复时，主 agent 可以评审：评审前只读目标包、
-    本轮和上一轮截图、capture.md、judge.md，先保存 judge.md 再做裁定阶段工作，
+    本轮有效截图与 capture.md，记录独立观察后再查上一轮 judge.md 与必要对照图；
+    先保存本轮 judge.md 再做裁定阶段工作，已接触旧结论时如实注明，
     报告注明「单上下文评审」。
     当前对话参与过实现或修复时，不在本对话打分，给出新对话运行本技能的命令。
 
@@ -307,6 +320,7 @@ RULE @threshold:
 
 RULE @adjudication:
   MUST: [main_agent_rechecks_open_or_affected_machine_and_main_agent_verified_gaps,
+         reconcile_round_errata_per_report_contract,
          compute_round_score_gate_items_pending_decisions_and_stagnation_using_report_contract,
          derive_acceptance_verdict_using_report_contract]
 
@@ -325,7 +339,7 @@ OUTPUT:
 
 REVIEW:
   CHECK: [@actual_effects_only, @design_first, @unaided_usability, @tool_independence, @target_freeze,
-          @capture_coverage, @independent_judge, @judge_integrity,
+          @capture_coverage, @layout_evidence, @copy_audience, @independent_judge, @judge_integrity,
           @confirmation_judge, @round_report, @next_step_commands, @needs_evidence_next]
   ALSO: [round_continuity, evidence_traceability, id_mapping_consistency,
          artifact_ignore_coverage]
@@ -356,7 +370,7 @@ RULE @needs_changes_next:
 RULE @passed_next:
   WHEN: "验收判定为「通过验收」或「用户豁免通过」"
   MUST: |
-    给最新截图并询问是否继续打磨；要打磨则 apply-ui-review <本报告路径> 后复审。
+    给最新截图，分列未关闭的 P2/P3 与不扣分建议，询问是否继续打磨；要打磨则 apply-ui-review <本报告路径> 后复审。
     不打磨时，如本轮循环 UI 修复改了代码（登记为「UI修复」的提交或未提交改动），
     先 review-code <计划路径> 复审这些改动；之后计划来自 PRD 时可选
     review-prd-dev-gaps <计划路径>。

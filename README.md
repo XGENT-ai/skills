@@ -68,7 +68,7 @@ Phoenix UI 适用于独立网站、应用和嵌入式界面等 UI 项目。`phoe
 
 以下按用途分组列出 `skills/` 中的 skill。点击名称查看使用条件与完整流程。
 
-`review-*`、`apply-*`，以及 `agi-mode`、`arena`、`reflect` 等入口设了 `disable-model-invocation`，只能由你显式调用：Claude Code 用 `/名称`，Codex 用 `$名称`；模型不会自行发起。其余 skill 仍按 `description` 自动匹配。
+`review-*`、`apply-*`，以及 `ui-prototype`、`agi-mode`、`arena`、`reflect` 等入口设了 `disable-model-invocation`，只能由你显式调用：Claude Code 用 `/名称`，Codex 用 `$名称`；模型不会自行发起。其余 skill 仍按 `description` 自动匹配。
 
 ### 需求、计划与评审
 
@@ -77,6 +77,7 @@ Phoenix UI 适用于独立网站、应用和嵌入式界面等 UI 项目。`phoe
 | [prd](skills/prd/SKILL.md) | 撰写或优化 PRD，明确产品目标、FR/NFR、UAT、分期与终验，可按授权录入 SPMS |
 | [crd](skills/crd/SKILL.md) | 固定由提出方使用：起草或修订需求、整合接收方回复；已定的整改/迁移要求一次写全要求与验收、只收实际阻塞并由本方裁定；待协商条目基于目标和长期成本明确本方立场，收敛契约及 Q&A，不将未发送等同草案 |
 | [crd-respond](skills/crd-respond/SKILL.md) | 固定由接收方使用：已定要求直接承接、只报实际阻塞、完成后一次回告；待协商条目独立评估长期方案、明确本方结论并收敛 CRD 答复，或回告实现结果；需改码时生成带来源 CR 与完成回写约定的计划，不实施。仅原样追加/收录不重评或生成计划 |
+| [ui-prototype](skills/ui-prototype/SKILL.md) | 显式设计、修订或确认可交互 UI 原型。按期用模拟数据走关键任务，交付可运行预览、实拍与分范围的确认记录；不改产品代码，不代替正式验收 |
 | [dev-plan](skills/dev-plan/SKILL.md) | 基于需求、仓库规则与代码事实撰写或评审可执行计划，明确开发对象、排除与外部前置；CR 来源可追溯，对应请求完成后回写答复，支持跨对话续做 |
 | [discuss-dev-plan](skills/discuss-dev-plan/SKILL.md) | 找出开发计划中影响实现的关键技术决策（架构、技术路线、选型），查证后给方案与推荐，用 Ask User 类工具逐项讨论，结论回改计划并存 decisions；外部依赖缺口转 resolve-blocked |
 | [spec-human-decision](skills/spec-human-decision/SKILL.md) | 用本地 HTML 表单确认 PRD 功能、发送前的 CRD 请求或接收方答复、开发计划的架构与功能取舍；表单内可写全局共识，生效后以它为前提改写受影响内容；修订稿下一轮再确认，按结果修订文档，完成后保存一份 HTML 决策终稿，可经用户确认提交为 SPMS 报告 |
@@ -87,8 +88,8 @@ Phoenix UI 适用于独立网站、应用和嵌入式界面等 UI 项目。`phoe
 | [review-code](skills/review-code/SKILL.md) | 评审未提交变更、commit 或分支差异，可对照开发计划，输出有证据的代码评审报告 |
 | [review-prd-dev-gaps](skills/review-prd-dev-gaps/SKILL.md) | 核对 PRD 与开发交付，将遗漏、合理变更和待拍板差异分流，交互 Triage 后按需调用 dev-plan 生成 gaps plan |
 | [apply-code-review](skills/apply-code-review/SKILL.md) | 核实并修复代码评审问题、补证和回写；当前范围满足复审条件才交接，否则给解阻与续做动作 |
-| [review-ui](skills/review-ui/SKILL.md) | 代码评审后可选的 UI/UX 验收：真实界面增量取证，同状态多问题共用截图，复用有效历史与 apply 材料；默认一位独立评审检查变化和未关闭项，继承未受影响的已通过结论，默认每个单元 ≥ 8/10 且没有未关闭的 P0/P1 才通过；需补证时交 apply-ui-review 执行补证后独立复审；检测到 Phoenix UI 时可用 `phoenix-ui capture` 采集，并为有主要操作流程的单元加盲测走查（差距来源「盲测走查」） |
-| [apply-ui-review](skills/apply-ui-review/SKILL.md) | 按 UI 验收报告执行修复、补证与解阻，对照截图与目标核实并自检；停滞预警先诊断，有结构性根因才重构，提交登记后交回复审；来源为「盲测走查」的差距先在真实页面复走确认，修后复走同一路径并记录 |
+| [review-ui](skills/review-ui/SKILL.md) | 代码评审后可选的 UI/UX 验收：按容器结构增量取证并实测空间关系，同状态共图，复用有效历史与 apply 材料；默认一位独立评审先看当前画面再读旧结论，检查变化和未关闭项，继承未受影响的已通过结论，默认每个单元 ≥ 8/10 且没有未关闭的 P0/P1 才通过；需补证时交 apply-ui-review 执行补证后独立复审；检测到 Phoenix UI 时可用 `phoenix-ui capture` 采集，并为有主要操作流程的单元加盲测走查（差距来源「盲测走查」） |
+| [apply-ui-review](skills/apply-ui-review/SKILL.md) | 按 UI 验收报告与有效勘误执行修复、补证与解阻，对照目标核实；布局变化复查容器、相邻区域及整页；停滞预警先诊断，有结构性根因才重构，提交登记后交回复审；来源为「盲测走查」的差距先在真实页面复走确认，修后复走同一路径并记录 |
 | [apply-doc-review](skills/apply-doc-review/SKILL.md) | 可只传评审报告，沿报告的原文档引用定位并修订 PRD 或开发计划，复核并记录逐条处置结果 |
 | [resolve-blocked](skills/resolve-blocked/SKILL.md) | 查证解阻；需用户拍板、补证或协调外部依赖时用工具阻断式问答，外部请求用 CRD 交接，存 decisions 并回改计划，最终列全剩余阻塞和用户动作 |
 
@@ -101,10 +102,11 @@ Phoenix UI 适用于独立网站、应用和嵌入式界面等 UI 项目。`phoe
 计划成稿后想就影响实现的关键技术决策（架构、技术路线、选型）先讨论拍板时，使用 `discuss-dev-plan <计划>`：agent 自行查证，每个决策给 2–3 个可行方案并把有证据的推荐放首位，用 Ask User 类工具逐项提问并等待明确答复；结论写入计划的决策表/ADR/U-* 及受影响章节，讨论经过存入 decisions 记录，按真实条件重判状态。外部依赖缺口仍交 `resolve-blocked`。
 
 1. （可选）`prd` → `review-prd <PRD>`：需要修改时 `apply-doc-review <报告>`；可交接后 `dev-plan <PRD> P1`。临时或小任务可直接从 `dev-plan` 开始。
+   - 新页面、重设计或复杂交互可先用 `ui-prototype <PRD> P1`，未分期省略期次。默认生成可交互原型，支持同机直连时给出浏览器标注地址。点选、框选或画箭头后批量提交，Agent 改稿、复验并给出新版地址，直到你确认或暂停。不便直连时用 `review.html` 离线导出批注，也可回复文字或发圈选截图。换会话用 `ui-prototype <原型记录>` 续接。默认记录在 `docs/design/<代号>-P1/prototype.md`。已有适用确认稿直接随需求交给 `dev-plan`。也可在 PRD 前用需求描述探索；探索不自动定案，确认设计不授权实施。
 2. `dev-plan` → `review-dev-plan <计划>`：新计划为 `Proposed`（撰写时已确认阻塞则 `Blocked`），不直接 `Ready`。需要修改时 `apply-doc-review <报告>`，由它改判 `Blocked` 或 `Ready`，评审只发现状态待改判也走这一步；之后 `Blocked` 用 `resolve-blocked <计划>`，自行查证，需用户处理的决定、前置和跨项目协调必须用 Ask User 类工具提出并等待明确答复，不能仅输出聊天消息；收到答复后继续处理，外部缺口实际用 `crd` 创建/续写本地请求，不自动发送；最终开头列全剩余阻塞、各方需提供什么、用户具体动作和解除条件，不只给重跑命令。先推进具体 CR 或本方验证，解除条件满足后再运行以重判就绪，`Ready` 用 `/goal 按 <计划> 开发`。从 PRD 派生的计划在顶部「需求来源」记录 PRD 与期次，开发范围区分本方改动与外部前置，不因端到端目标代建依赖系统。
 3. `/goal` 开发：开始时把计划顶部执行状态从 `New` 改为 `In Progress`；按计划的提交点分阶段提交，全部里程碑完成后最终提交，SHA 记入完成记录并把执行状态改为 `Code Complete`，结束时提示 `review-code <计划>`。来自 CR 的计划按顶部合同，在对应请求或明确子范围实现且约定检查通过后追加实现结果答复，保留历史、余项及回告链接；不等同发布或对方验收，未能回写时保留恢复动作。
 4. `review-code <计划>` 从完成记录登记的提交与未提交改动确定范围，并核对全部里程碑、退出条件与最终提交。需要修复或需由 agent 补证时用 `apply-code-review <报告>`（按计划约定提交并登记 SHA）；所审范围的必要整改、验证和回写都完成才给复审命令，整份计划复审还须满足计划完成条件。仍受阻就先解阻，再按原报告续做；不属整改范围的计划余项回里程碑续做。独立复审循环至通过或你明确本期放过。整份计划完成时，review-code 按判定把执行状态写为 `In Review`，通过验收或你放过时写 `Review Passed`；apply-code-review 不改。评审能自行取得的证据在本轮补齐，仅无法自行取得的权限、资料或决定请求你提供。
-5. （可选）计划涉及界面时，`review-ui <计划>` 做 UI/UX 验收：按影响范围自动检查与采集代表帧，同页同状态共用截图；复用有效历史证据及已通过结论，默认一位全新上下文的独立评审，不按接近门槛自动增加评审；装有 Phoenix UI 时可加盲测走查，走查材料不进评审。需要修改时 `apply-ui-review <报告>`（按计划约定提交并登记 `UI修复` SHA），再回到 `review-ui <计划>` 复审，直到通过（默认每个单元 ≥ 8/10 且没有未关闭的 P0/P1）、停滞后交你裁定，或你明确放过。UI 修复带来代码改动时，再用 `review-code <计划>` 复审这些改动。 需补证时同样交给 `apply-ui-review <报告>`，由执行 agent 补齐环境、数据与实测材料、处理差距后交回 `review-ui <计划或原范围>` 独立复审；只缺独立评审时续接 review-ui。仅无法自行取得的权限、资料或产品决定请求用户提供。没有代码、证据或阻塞条件变化时不新增轮次。
+5. （可选）计划涉及界面时，`review-ui <计划>` 做 UI/UX 验收：按影响范围实测相邻区域、对照同类布局，按实际容器结构采集无遮挡代表帧，同页同状态共用截图；复用有效历史证据及已通过结论，默认一位全新上下文的独立评审，先看当前界面再核对旧结论，满分也须有具体依据，不按接近门槛自动增加评审；装有 Phoenix UI 时可加盲测走查，走查材料不进评审。续接时核对原轮勘误，区分剩余差距与建议；已通过的仅按用户要求打磨。需要修改时 `apply-ui-review <报告>`（按计划约定提交并登记 `UI修复` SHA），再回到 `review-ui <计划>` 复审，直到通过（默认每个单元 ≥ 8/10 且没有未关闭的 P0/P1）、停滞后交你裁定，或你明确放过。UI 修复带来代码改动时，再用 `review-code <计划>` 复审这些改动。 需补证时同样交给 `apply-ui-review <报告>`，由执行 agent 补齐环境、数据与实测材料、处理差距后交回 `review-ui <计划或原范围>` 独立复审；只缺独立评审时续接 review-ui。仅无法自行取得的权限、资料或产品决定请求用户提供。没有代码、证据或阻塞条件变化时不新增轮次。
 
    UI 验收是独立的 agent 工作流，依据目标、真实证据和 Markdown 历史继续，不绑定工具、规则版本或文档指纹。可选用 Phoenix CLI 管理记录；不可用时保留其状态文件，继续记录评审与修复结果。CLI 操作成功不代表 UI 通过。
 6. 通过后，计划来自 PRD 时可选 `review-prd-dev-gaps <计划>`：执行状态不是 `Review Passed` 时先问你是否继续；它不改执行状态，只在计划顶部记一行核查日期、报告与去向，供 what-next 识别。测试设计与执行、UI 验收同样不改执行状态。生成 gaps plan 时从第 2 步的 `review-dev-plan <gaps 计划>` 继续。
@@ -113,7 +115,7 @@ Phoenix UI 适用于独立网站、应用和嵌入式界面等 UI 项目。`phoe
 
 在任意阶段通过 `$agi-mode sdlc <问题>` 或自然语言获取 [SDLC 指引](skills/agi-mode/playbooks/sdlc.md)：解释 PRD、CRD、计划与测试的分工，判断交接条件，选择下一步。手册随 agi-mode 分发；咨询默认只读，涉及项目现状时复用 what-next 核对证据，实际能力以当前项目和已安装技能为准。
 
-这 16 个 SDLC skill 及 `agi-mode` 均在 `SKILL.md` 的 `argument-hint` 中提供参数提示。`<…>` 表示任务所需输入，可沿已有上下文或文档引用定位；`[…]` 是可选补充，`/` 分隔同一位置的备选，不是要求照抄的参数或新增命令解析器。例如：
+这 17 个 SDLC skill 及 `agi-mode` 均在 `SKILL.md` 的 `argument-hint` 中提供参数提示。`<…>` 表示任务所需输入，可沿已有上下文或文档引用定位；`[…]` 是可选补充，`/` 分隔同一位置的备选，不是要求照抄的参数或新增命令解析器。例如：
 
 ```text
 $crd-respond <接收方收到的 CRD 路径/链接/内容> [本方项目/仓库] [需求ID/范围] [仅评估/仅答复] [计划输出路径]
@@ -121,6 +123,7 @@ $review-prd <PRD路径/链接/内容> [上轮报告] [复审/完整评审] [问�
 $review-code [开发计划] [未提交/commit/A..B/基准分支] [上轮报告] [复审/完整评审] [问题ID/文件范围] [报告路径] [仅聊天]
 $apply-doc-review <文档评审报告> [原文路径] [上轮报告/处置记录] [修复/仅复核] [问题ID/范围]
 $spec-human-decision <PRD/CRD/Dev-plan路径/链接/内容> [功能ID/期次/范围] [输出路径] [仅讨论]
+$ui-prototype <PRD/需求描述/原型记录> [期次] [旅程/范围] [探索/修订/确认] [输出目录]
 $review-ui [开发计划] [页面URL/路由] [设计稿/目标图] [上轮报告] [复审/重建基线] [单元/范围] [门槛分] [报告路径]
 $agi-mode <任务描述> 或 sdlc [流程/阶段/问题] 或 init-sdlc [PRD/计划/范围] 或 what-next [查询/更新] [PRD/计划/范围]
 ```

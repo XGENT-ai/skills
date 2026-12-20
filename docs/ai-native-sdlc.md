@@ -35,6 +35,7 @@
 | 动作 | skill | 默认不做什么 |
 | --- | --- | --- |
 | 写需求 | `prd` | 不替人决定 spec，不写实现方案和测试步骤（[skills/prd/SKILL.md](../skills/prd/SKILL.md)） |
+| 界面原型（可选） | `ui-prototype` | 不替用户确认设计，不改生产代码，不用模拟结果代替真实验收 |
 | 写计划 | `dev-plan` | 实施、goal 执行、续做、回写进度时不加载本 skill（[skills/dev-plan/SKILL.md](../skills/dev-plan/SKILL.md)） |
 | 审 | `review-prd`、`review-dev-plan`、`review-code`、`review-ui` | 不改原文，不实施，不写 SPMS |
 | 改文档 | `apply-doc-review` | 不重跑评审，不修代码，不写 SPMS（[skills/apply-doc-review/SKILL.md](../skills/apply-doc-review/SKILL.md)） |
@@ -119,6 +120,7 @@ AC 是验收标准（Acceptance Criteria）。已录入 SPMS 时，交接单位�
        两条路径均按 AC 将证据交回对应里程碑，供独立评审和最终 UAT 使用
 → [spec-human-decision：人确认功能取舍]
 → review-prd → [apply-doc-review：修订至可交接]
+→ [ui-prototype <PRD> P<n>：体验关键路径，按范围确认设计]
 → dev-plan <PRD> P<n>：按 PRD 分期
 → [discuss-dev-plan：讨论会改变实现路线的技术选择]
 → [spec-human-decision：人确认架构决策与功能取舍]
@@ -273,6 +275,19 @@ agent 从已确认 PRD §7 提取本期 key 与 AC 集合，依据用户价值�
 一份计划可以少于 PRD 建议的 5–8 个 Milestone，只要这一期的用户价值闭合。9–10 个需说明连续性例外，超过 10 个必须反馈拆期。PRD 的 §7 不是技术任务表，Milestone 怎么拆由 `dev-plan` 判断（[skills/prd/SKILL.md](../skills/prd/SKILL.md)）。
 
 ## 7. 每期开发线
+
+### 计划前：体验并确认界面（可选）
+
+新应用、重设计或复杂交互，推荐在需求可交接后按期显式使用 [ui-prototype](../skills/ui-prototype/SKILL.md)。已有适用的确认稿直接复用；小改和无界面任务不加这一环。PRD 前也能用需求描述探索关键分叉，计划后只修订受影响部分。
+
+```text
+$ui-prototype docs/PRD-ORDERS.md P1
+$ui-prototype docs/design/ORDERS-P1/prototype.md，保留 R1 的列表联动，配色只作参考，窄窗再改一版。
+```
+
+Agent 交付可操作的本地预览、关键截图、重置方式及模拟边界。默认在同机打开可直接提交的[浏览器看稿页](../skills/ui-prototype/references/annotation.md)：在「体验」里走到目标状态，点选、框选或画箭头写意见，从「批注」一次提交给 Agent。Agent 收到后直接改稿、复验并给新版链接和前后对照，直到你明确确认本次范围或暂停，无需每轮重输命令。每轮接收最多 30 分钟，超时保留待确认稿。可指定只交草稿或离线看稿；不便直连时导出批注发回，也可直接回复或在截图上标注。换会话从 `prototype.md` 续接未决意见。圈选、选方向和完成修改都不等于确认，只有用户明确接受的版本、页面、状态和属性进入确认记录。决定记录区分 `Frozen` 必须保留、`Specified` 按规范实现、`Reference` 仅参考和 `Open` 可由实现者决定。未决事项不当作开放细节。影响权限、范围或验收的变更先回到需求，不用设计确认代替产品决定或开工授权。
+
+计划引用有效决定，按其影响设计接口、交互和验证。正式 `review-ui` 只把指定还原范围的关键图作目标，交互仍在真实产品验证；原型截图不是实现证据。
 
 ### 7.1 写计划
 
@@ -568,6 +583,7 @@ $agi-mode 复盘
 | `summarize` | 项目报告 `RPT-N`，本地 HTML 在 `docs/` | 不作为下游合同 |
 | `elintp` | 本机审阅页；作者确认后生成单文件离线终稿 | 原文出处与版本、解释、限制；不作为开发合同 |
 | `feature-demo` | 默认在目标项目的 `docs/demos/<批次>/` 生成阅读页（index.html）、报告数据（report.json）、视频与可选图；重录方法留在同批的 maintenance.md | 怎样操作新增功能及其限制；不是独立验收证据 |
+| `ui-prototype`（可选） | 默认 `docs/design/<代号>-P<n>/prototype.md` 及分版预览和关键帧，未分期省略期次 | 版本、用户接受范围、约束、模拟边界与未决项 |
 | `dev-plan` | `goal/<代号>.md` 或 `docs/plan/<代号>.md` | 实施须知、实施者定位、实施进度、Milestone |
 | `discuss-dev-plan`（可选） | 修订后的计划及 `<计划名>.decisions.md` 中的技术决策讨论 | 选定路线、理由和仍未决事项，供计划评审使用 |
 | `review-dev-plan` | `<计划名>.review.md` | 建议状态和阻塞范围 |

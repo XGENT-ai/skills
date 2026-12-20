@@ -1,7 +1,7 @@
 ---
 name: review-prd
-argument-hint: "<PRD路径/链接/内容> [上轮报告] [复审/完整评审] [问题ID/范围] [报告路径] [仅聊天]"
-description: 用于评审既有 PRD 的合理性、产品质量与可验收性；不用于从零写 PRD、评审技术计划或代码 diff。核实代码现状、需求、体验、UAT 与分期，默认落盘报告。
+argument-hint: "<PRD path/URL/content> [prior report] [recheck/full review] [issue IDs/scope] [report path] [chat only]"
+description: "Review an existing PRD for product quality and testability; not for drafting, plans or code review. Check implementation facts, requirements, UX, UAT and phasing; save a report by default."
 disable-model-invocation: true
 ---
 
@@ -166,7 +166,7 @@ REVIEW:
 | 判定 | 条件 | 下一步 |
 | --- | --- | --- |
 | **需要修改** | 结论为「需修订」，或「需补证」且所缺事实/产品决定要写回 PRD | `apply-doc-review <本报告路径>`：核实意见、补查事实、交互确认决定后修订 PRD |
-| **无需修改** | 结论为「通过」，只剩 P3 或产品增强机会 | 按 PRD 期次出开发计划：`dev-plan <PRD 路径> P1`（PRD 未分期时省略期次；已知某期已有计划时给下一期）。想采纳 P3 或增强机会时，可选 `apply-doc-review <本报告路径>` |
+| **无需修改** | 结论为「通过」，只剩 P3 或产品增强机会 | 按 PRD 期次出开发计划：`dev-plan <PRD 路径> P1`（PRD 未分期时省略期次；已知某期已有计划时给下一期）。新界面或复杂交互尚无适用确认稿且未明确跳过时，计划前另给可选 `ui-prototype <PRD 路径> P1`，期次同上。想采纳 P3 或增强机会时，可选 `apply-doc-review <本报告路径>` |
 
 所缺证据只能由外部提供、PRD 本身不需改写时，写明缺什么、由谁提供，补齐后用 `review-prd <PRD 路径>` 复审。仅聊天模式没有报告文件时，说明需先落盘报告才能交给 apply-doc-review。只给出建议命令，不自行启动下一步。
 

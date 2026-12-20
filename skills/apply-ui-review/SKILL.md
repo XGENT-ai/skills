@@ -1,7 +1,7 @@
 ---
 name: apply-ui-review
-argument-hint: "<UI验收报告> [开发计划] [问题ID/单元] [修复方向/用户决定]"
-description: 用于执行 UI 验收报告中的修复、补证与解阻；不用于初次 UI 评审、独立评分、代码评审处置或无报告的界面开发。核实差距、修复界面、补齐环境与实测材料，同状态共用证据，记录后交回复审。
+argument-hint: "<UI acceptance report> [plan] [gap ID/unit] [direction/user decision]"
+description: "Act on UI reports, not initial reviews, scoring, code review fixes or UI work without a report. Verify and repair gaps, unblock checks, gather evidence and check adjacent layout before independent review."
 disable-model-invocation: true
 ---
 
@@ -89,6 +89,7 @@ WORKFLOW @apply_ui_review:
 RULE @input_location:
   MUST: ["定位用户给的 UI 验收报告，从报告头的「评审对象」找到计划、目标包、截图目录和上轮报告，并核实它们确实对应",
          "用户没给报告时，从上下文或计划同目录取轮次最大的 .ui-review 报告",
+         "按记录合同核对原轮勘误及后续处置，未合并的有效勘误随报告读取，不改原报告或勘误",
          "有多份无法判断时询问"]
   MUST_NOT: choose_report_by_file_mtime_or_guess_round
 
@@ -96,7 +97,7 @@ RULE @verdict_routing:
   MUST: ["需要修改：处理可修复的差距；带「停滞预警」按下文诊断原因，不强制重构；带「待裁定」的先不改、记「待决定」，除非用户本次已就它给出方向",
          "需补证：本技能执行报告中的补证工作，并处理已评单元的可修复差距；不因缺证或没有确认缺陷而直接退回 review-ui，也不默认让用户准备环境或采集证据",
          "需用户裁定：用户本次没给方向时，转述报告里的选项请用户决定，不动停滞和待裁定的部分；给了方向就照做，并把用户原话记下来",
-         "通过验收 / 用户豁免通过：只有用户要继续打磨时，才处理剩余差距"]
+         "通过验收 / 用户豁免通过：只有用户要继续打磨时，才处理剩余差距；新增勘误涉及门槛或必需证据失效时提示独立复审，不凭勘误扩大授权"]
   MUST_NOT: hand_executable_supplementation_back_to_review_ui_or_user
 
 RULE @user_accepted_deviations:
@@ -208,9 +209,19 @@ RULE @stagnation_diagnosis:
 ```formal
 RULE @self_check:
   MUST: ["启动当前代码，先复用现有自动检查验证受影响条件，再按页面状态统一采集必要代表帧，与目标对照",
+         "在真实画面复读改动的说明文字，删除仅供开发、设计或验收人员阅读的旁白，不把修复理由写进产品；保留当前角色所需的术语、格式、资格、风险与恢复提示",
          "共享组件、主题、字体、素材、依赖或布局变化时扩大复查范围；未受影响的有效结果复用，不机械重跑全部页面",
          "一张修复后的状态图可核实多条差距；可供复审的截图直接存到 <前缀>.ui-captures/r<n>-apply/，不覆盖评审截图",
          "「盲测走查」差距另按走查报告的状态文件或路径复走同一路径，记下实际步骤与结果"]
+
+RULE @layout_regression:
+  WHEN: repair_affects_rendered_layout
+  MUST: |
+    从改动控件向外复查所在容器、相邻区域和整页主次。按受影响的实际容器结构选代表帧，
+    包括出现分栏变化或操作换行的中间宽度；对照修复前后同条件画面与同类组件。
+    实测改动边界的间隔或对齐（含换行后最外沿），检查留白叠加、焦点裁切及相关空态、
+    错误态。区分意图明确的相接和意外粘连；不能以点击成功或无横溢证明布局正确。
+    修复本次引入的回归；范围外既有问题留证交复审，不自行扩改。
 
 RULE @check_execution:
   MUST: ["运行计划和仓库要求的相关检查：组件测试、单元测试、类型检查、lint、构建",

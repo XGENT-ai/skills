@@ -1,7 +1,7 @@
 ---
 name: review-dev-plan
-argument-hint: "<计划路径/链接/内容> [上轮报告] [复审/完整评审] [问题ID/范围] [报告路径] [仅聊天]"
-description: 用于评审既有开发计划、技术方案或开工条件；不用于从零写计划、实施功能或仅审代码 diff。核查计划与代码事实是否吻合、架构与路线是否先进可持续而非补丁凑合，默认落盘报告。
+argument-hint: "<plan path/URL/content> [prior report] [recheck/full review] [issue IDs/scope] [report path] [chat only]"
+description: "Review existing dev plans, technical proposals or readiness; not for drafting, coding or diff review. Check repo facts and architectural soundness, including sustainable alternatives to patches. Save a report by default."
 disable-model-invocation: true
 ---
 
