@@ -1,7 +1,7 @@
 ---
 name: review-ui
-argument-hint: "[开发计划] [页面URL/路由] [设计稿/目标图] [上轮报告] [复审/重建基线] [单元/范围] [门槛分] [报告路径]"
-description: 用于界面实现后的 UI/UX 验收或修复复审；不用于代码 diff 评审、直接修复或从零设计。以真实界面证据增量复审，同状态共用截图；独立评分并判定是否通过。
+argument-hint: "[plan] [URL/route] [design/target image] [prior report] [recheck/rebaseline] [unit/scope] [threshold] [report path]"
+description: Review or recheck implemented UI/UX for acceptance, not code, fixes or new designs. Independently assess visual quality and whether users can complete tasks unaided, reusing valid evidence.
 disable-model-invocation: true
 ---
 
@@ -15,10 +15,10 @@ disable-model-invocation: true
 
 ```formal
 INTENT:
-  GOAL: assess_implemented_ui_against_targets
+  GOAL: judge_visual_design_and_user_experience
   SCOPE: one_acceptance_round_per_invocation
   SUCCESS: [actual_effects_grounded_verdict,
-            complete_actionable_gap_list_enabling_clear_score_improvement_after_repairs,
+            whole_screen_design_judgment, actionable_gaps_by_root_cause,
             round_artifacts_saved_and_reread]
   NON_GOALS: [code_defect_review, ui_repairs, new_visual_direction,
               interaction_pattern_selection, design_md_maintenance]
@@ -37,6 +37,23 @@ RULE @actual_effects_only:
     新增、受影响或未关闭的问题用当前有效证据复核；缺证单元不造分，判「需补证」。
   MUST_NOT: imagined_effects_as_evidence
 
+RULE @design_first:
+  MUST: |
+    每轮先判断整屏设计是否成立，再看用户体验、目标符合度与局部细节。
+    即便功能正确、操作顺畅、完全还原，构图失衡或主体仍像把数据铺成纯文本的功能原型，
+    任一成立就按 judge.md 独立判 P1，不等停滞。指出哪里值得保留、哪里必须重做以及如何看出改好了。
+    复审先重新看整屏，再核销旧项；不能用修掉的细节代替设计改观。
+  MUST_NOT: [functional_success_as_design_credit, require_usability_failure_for_visual_rejection]
+
+RULE @unaided_usability:
+  MUST: |
+    验收目标用户能否靠界面做对，不只验收知道步骤的人能否做完。按目标用户已有知识，
+    从范围内的真实起点检查发现入口、理解选择与后果、确认结果和出错恢复。
+    待评任务由主 agent 实走或复用有效操作证据，独立评审按 judge.md 先看画面再核对记录，
+    不依赖可选走查。对易混淆的入口，检查用户能否从名称和上下文预判各自结果，而非试错。
+    已证实足以误导关键决策或造成明显困难的设计问题至少 P1；必要证据不足判需补证。
+  MUST_NOT: [script_success_as_usability_proof, agent_walk_as_human_test]
+
 RULE @review_boundary:
   MUST: [product_code_plan_and_historical_reports_read_only,
          discover_target_startup_accounts_design_rules_and_capture_tools_at_runtime,
@@ -47,7 +64,8 @@ RULE @applicability:
   MUST: |
     用于可运行界面的验收：计划实施并通过代码评审后可选的 UI 验收、修复复审，
     或用户给出页面与目标图／规范的单次验收。
-    代码缺陷用 review-code；修复差距用 apply-ui-review；视觉方向用 design-reference；
+    功能正确性与代码缺陷归 review-code；这里只实走体验、记录可见阻断，不重复业务回归。
+    本技能可以否定现有设计；修复差距用 apply-ui-review；另寻视觉方向用 design-reference；
     交互方案选型用 ui-pattern-research；维护 DESIGN.md 用 design-md。
 
 RULE @tool_independence:
@@ -232,7 +250,8 @@ RULE @capture_record:
 RULE @independent_judge:
   MUST: [fresh_context_read_only_nondelegating_subagent_each_round_unless_fallback_required,
          dispatch_and_recheck_using_judge_reference,
-         give_only_target_package_affected_state_captures_capture_md_and_observed_interaction_records,
+         give_task_from_target_then_frames_before_records,
+         restrict_materials_to_judge_allowlist,
          provide_relevant_previous_judgments_and_on_demand_comparison_images,
          judge_opens_only_listed_materials]
   MUST_NOT: |
@@ -240,7 +259,7 @@ RULE @independent_judge:
     机器检查结果、盲测走查材料、Phoenix critique 辅助材料或门槛分。
 
 RULE @judge_grouping_and_supplement:
-  MUST: [default_one_judge_for_changed_units_and_open_gaps,
+  MUST: [default_one_judge_for_units_requiring_review,
          use_temporary_ids_for_new_gaps_then_main_agent_assigns_unified_ids,
          recapture_cells_reported_unreadable_then_fresh_judge_reassesses_affected_units,
          retain_lower_total_score_for_reassessed_unit]
@@ -300,12 +319,12 @@ RULE @round_report:
 OUTPUT:
   FORMAT: markdown
   STYLE: follow_user_language
-  SECTIONS: [acceptance_verdict, score_trajectory, lowest_scoring_unit_and_key_gaps,
+  SECTIONS: [acceptance_verdict, overall_design_judgment, score_trajectory, lowest_scoring_unit_and_key_gaps,
              latest_capture_locations, copyable_next_step_commands]
   verdict_source: references/report-contract.md
 
 REVIEW:
-  CHECK: [@actual_effects_only, @tool_independence, @target_freeze,
+  CHECK: [@actual_effects_only, @design_first, @unaided_usability, @tool_independence, @target_freeze,
           @capture_coverage, @independent_judge, @judge_integrity,
           @confirmation_judge, @round_report, @next_step_commands, @needs_evidence_next]
   ALSO: [round_continuity, evidence_traceability, id_mapping_consistency,
