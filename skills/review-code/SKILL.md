@@ -45,6 +45,7 @@ RULE @runtime_context:
 WORKFLOW @review_code:
   DO: [read_applicable_instructions_and_summarize_intent,
        resolve_and_freeze_review_scope_and_report_path,
+       mark_plan_in_review_per_execution_status,
        establish_coverage_checklist,
        check_whole_plan_completion_in_plan_mode,
        recheck_previous_issues_when_applicable,
@@ -393,12 +394,12 @@ RULE @explicit_waiver:
   MUST_NOT: waiver_described_as_repaired
 
 RULE @execution_status:
-  WHEN: "@plan_completion_gate 适用，且报告已落盘或豁免已记录"
+  WHEN: "@plan_completion_gate 适用"
   MUST: |
-    完成核对确认整份计划全部完成时，回写计划顶部「执行状态」：验收判定为
-    「通过验收」或「用户豁免通过」写 Review Passed，其他判定写 In Review；
-    值不变则不写。完成核对未通过时不改。只改这一行，旧计划缺该行时在
-    「计划状态」行后补一行；不提交，最终回复说明执行状态的前后值。
+    确定审查对象后、开始评审前，把计划顶部「执行状态」写为 In Review；
+    报告落盘或豁免记录后，验收判定为「通过验收」或「用户豁免通过」写
+    Review Passed，其他判定保持 In Review。值不变则不写。只改这一行，旧计划
+    缺该行时在「计划状态」行后补一行；不提交，最终回复说明评审前后的值。
   MUST_NOT: ["用户限定里程碑、commit/range 或文件子集时修改执行状态",
              "仅聊天或不写文件时修改计划"]
 ```
