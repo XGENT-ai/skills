@@ -182,7 +182,7 @@ MiniMax 渠道使用租户逻辑模型名：
 
 - `asr-1.0` 走转写表单，省略 temperature；json、verbose_json 返回 JSON，srt、vtt 从 `text` 取字幕。
 - 长文本在合成请求加 `long_form:true`，最多 100,000 计费字符（汉字计 2），建议 MP3。默认返回 202，凭 `id` 后台查 `GET /v1/tasks/{id}`；限时等待用 `Prefer: wait=N`。仅传 Prefer 不会启用长文本。低延迟朗读使用 WebSocket。
-- 实时合成用服务端 WebSocket `/v1/audio/speech/stream?model=<逻辑模型>&mode=bidi`（`stream` 整段或 `bidi` 碎片），握手带 Bearer 头，不带幂等键和 Prefer。等 `session.created` 后发送 `{"type":"input_text","text":"你好。"}`，可多次，累计最多 9,999 字；以 `{"type":"input_done"}` 收尾。按序收二进制音频直到 `response.done`。没有任务回读，异常断开不自动重试。
+- 实时合成用服务端 WebSocket `/v1/audio/speech/stream?model=<逻辑模型>&mode=bidi`（`stream` 整段或 `bidi` 碎片），握手带 Bearer 头，不带幂等键和 Prefer。等 `session.created` 后发送 `{"type":"input_text","text":"你好。"}`，可多次，累计最多 9,999 字；以 `{"type":"input_done"}` 收尾。按序收二进制音频直到 `response.done`。`bidi` 下单条输入被拒（如队列满 2205）会收到 `input.rejected`。`input_index` 是从 1 开始的输入序号，无法定位时为 `null`。仅当 `can_resend=true` 且尚未发送 `input_done` 时才可重发该段；拒绝和重发都占连接限额。继续接收已受理的音频，若最终无音频则返回 `error`。`response.done.usage.characters` 优先用上游报告值，缺报且无法确定受理字数时为 `null`。等待客户端输入（含逐段音频已发完）超时后以 400 错误帧关闭，默认 120 秒。没有任务回读，异常断开不自动重试。
 - H3 视频可加 `generate_audio` 布尔值，`first_frame`、`last_frame` 与参考数组 `reference_images`、`reference_videos`、`reference_audios` 二选一。素材为公网 HTTPS 地址，数组各限 9/3/3 项，合计最多 12 项。
 
 不向所有模型强塞seed、尺寸、负面提示词或格式；图生图传标准文件部分，不用旧references包装。

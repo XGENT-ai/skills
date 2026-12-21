@@ -1,6 +1,6 @@
 ---
 name: portal-external-app
-description: '用于开发、接入或排查 XGENT Portal App，以及开发计划评审和发布预检中的配置归属判断（requiredEnv、平台与租户配置）。涵盖 manifest、后端鉴权、iframe 和跨 App 交换。独立 App 本地调试配合 portal-dev-setup，发布用 xgent-app-release，日志接入用 use-logging-service。'
+description: '用于开发、接入或排查 XGENT Portal App，以及开发计划评审和发布预检中的配置归属判断（requiredEnv、平台与租户配置）和管理员入口选择（门户管理页还是应用内管理分组）。涵盖 manifest、后端鉴权、iframe 和跨 App 交换。独立 App 本地调试配合 portal-dev-setup，发布用 xgent-app-release，日志接入用 use-logging-service。'
 ---
 
 # portal-external-app · Portal App 开发与接入
@@ -28,14 +28,16 @@ description: '用于开发、接入或排查 XGENT Portal App，以及开发计�
 | 配置归属 | 当前版本接入方式 |
 | --- | --- |
 | 数据库、网络地址、证书、部署密钥等启动环境依赖 | `requiredEnv` 声明键与可选生成规格，值由平台供给/注入或管理员维护；修改运行环境需要重启/重部署，不要求为改值重建镜像 |
-| 全平台共享、需要随时调整的运行配置 | 平台管理员配置页 `adminPages.platform`；App 存全局值、后端校验 `isPlatformAdmin` |
+| 全平台共享、需要随时调整的运行参数 | 平台管理员配置页 `adminPages.platform`；App 存全局值、后端校验 `isPlatformAdmin` |
 | 租户可改或可能因租户而异的运行配置 | micro/service 用 `adminPages.tenant` 或 `tenantConfig` 声明 schema，也可由 micro 嵌入自定义页，App 按可信 `tenant_id` 存取 |
-| 业务模板、字典、流程等应用业务设置 | App 内设置页，由 ACL 授权 |
+| 业务管理：模板、字典、流程、要增删的业务对象、审核发布、监控 | App 内导航的管理分组；租户级由 ACL 授权，平台级后端只认 `isPlatformAdmin` |
 | 用户偏好 | 按用户保存，不写全平台环境变量 |
 
 **PostgreSQL：App 声明连接串键，目标品牌的平台管理员选派实例。** 新清单在 `requiredEnv` 列出镜像读取的 `<PREFIX>_DATABASE_URL`，不添加 PostgreSQL 服务条目。预检时同时查 `requiredServices`：`kind: postgres` 的 `name` 是具体服务名，`main` 不代表默认档案。不要照搬其他服务或一盒的名字。已有点名时按[交付与环境供给](references/external-delivery.md#postgresql实例由平台分配)核对实际键名并显式撤回。
 
 业务参数先给代码默认值；只有平台决定、全租户共用且确需在部署时固定的参数，才可列入 `requiredEnv` 并写 `requiredEnvNotes`。可从 SDK/门户基址推导的身份、语言、主题与服务地址不另设人工配置。配额/套餐走平台治理。
+
+**管理员专属操作：配置走 `adminPages`，业务管理走应用内。** 门户的平台级 Tab（控制台 › 应用市场 › 编辑应用）和租户级 Tab（租户 › 应用管理 › 配置）只放每级一份的参数。要列表、增删条目、看业务数据、审核发布或日常运营的管理功能，做进 App 自己导航里的管理分组，按平台/租户管理员身份显示。判据、示例和权限实现见[配置分层](references/config-placement.md#管理员入口配置走管理页业务管理走应用内)。
 
 **配置归属与呈现方式分开选择**：`adminPages.platform` / `.tenant` 均支持 `{ label, path, scopes, schema }`，micro/service 使用同一个门户表单；`tenantConfig.schema` 也支持两种类型。复杂页面可继续声明 `{ route, label }`，此模式才要求 micro + embed。平台值存全局并校验平台身份，租户值按租户隔离。声明示例、GET/PUT 合同和运行件升级要求见本节开头的配置分层文档。
 

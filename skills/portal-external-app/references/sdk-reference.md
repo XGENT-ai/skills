@@ -257,6 +257,29 @@ try {
 - `timeoutMs` 是从发起到读完的**总期限**，缺省 120 s，慢网下不够下完 32 MiB，按大小放宽。`signal` 可取消；iframe 重载、切换租户、关闭标签或标签被自动卸载都会让调用得到 `ABORTED`。下载期间 `setDirty(true)`：标签不会被自动卸载，关闭或离开门户前宿主会确认。
 - 响应头只给 `contentType`，不回传 `Content-Disposition`：文件名从你自己的 JSON 里取。存盘用同源 `blob:` 加 `<a download>`（sandbox 已带 `allow-downloads`）。
 
+### 5.3 私密原件：同一张票分片取回
+
+**适用范围**：新 Portal API、宿主 iframe 和支持 [private-parts-v1](files-member-docs.md#5-私密原件分片归档与定版读回) 的 Files 同时到位后使用。单个二进制响应仍受 §5.2 限制。这里只分段传输，完整校验后才可播放或保存；不支持渐进播放或跨票续传。
+
+1. 前端在 iframe 里等待 `sdk.ready()`，确认 `init.serviceBinary === true`、`sdk.callServiceBinary` 和 WebCrypto 可用。所有调用目标都是 `init.appKey`。示例用大小选择唯一的合成快照；实际业务由后端按授权选择准确版本，不能信任客户端指定的文件或所有者。
+2. 后端用归属该应用且有 `token.introspect` 的服务账号 Basic 调用 `POST /api/tokens/introspect`，JSON 为 `{token,requireWebContext:true}`，不传 memberCache、不缓存肯定结果。必须同时有 `data.active === true` 和 `data.webContextActive === true`，再核直接成员 TDT、受众、租户、用户、有效权限及业务资格。旧接口缺标志、换租户再切回、退出、撤权或依赖不可用都不能放行。仅 mode=embed 的 Web 直接签票有此绑定。Basic、Files 服务票和存储位置只留后端。
+3. 每次预览和下载分别以 `sdk.callService` POST 到示例自己的 `/media/open`。后端给出 `{transferId,revision,size,contentType,digest,partBytes,maxBytes,protocol}`；短期取件号绑定租户、用户、App、同一 credential_id 和选定快照，最迟随票过期。取件号只放请求体，不进 URL 或日志，不单独授权。
+4. 核对协议、预期 MIME、1–268435456 字节和 8388608 字节片长，再按 1 基序号串行调用 `sdk.callServiceBinary(init.appKey, "/media/part", {method:"POST",body:JSON.stringify({transferId,part}),signal})`。后端每片取前和交付前复核当前身份和版本，用本安装服务票按文件 id、revision 和片号读 Files。JSON、短片、错类型或失权立即拒绝；业务终拒用 HTTP 200 的 ok:false，避免触发 §5.2 的换票重试。换票后旧号失效，重新授权并从头取。
+5. 逐片核长度并写入定长 Uint8Array，用 `sdk.files.digest` 比对全件 SHA-256。仅当 `/media/confirm` 再次放行并消费取件号、且仍是本次请求，才创建 blob: 地址。关闭预览、失效或离开时停止播放、清 src、释放地址；下载另行取件，以本地 `a.download` 触发，不将点击视为落盘。取消时立即 abort 并丢弃迟到结果，同时向 `/media/cancel` 提交相同的 `{transferId}`。未获确认只表示本地停止。取消与确认先消费者生效。多实例须共享失效范围，已合法交付的本地字节无法追回。浏览器整件缓冲，摘要与 Blob 可能产生整件副本，8 MiB 不是内存上限。
+
+**在门户仓内运行示例**：以下脚本在门户仓库，外部项目没有这些路径。使用独立的本地开发栈（非共享一盒），完成数据库迁移和开发种子，含开发登录、Files 服务账号、本地 RustFS、空闲租户默认池位置、Bun ≥1.4、ffmpeg/libx264、ffprobe、Chrome。两个终端用相同的隔离环境，先启动服务，再走查：
+
+```sh
+export FILES_CLOSED_UPLOADS_ENABLED=true FILES_RECLAIM_EVIDENCE_ENABLED=true
+export TEST_SLUG="media-$(date +%s)"
+echo "$TEST_SLUG"
+PORTAL_WEB_SVC_PORTS="wt-$TEST_SLUG:4910" bun run dev:all
+# 第二个终端同样导出上述两个开关，把第一终端打印的值设为 TEST_SLUG，在仓根运行
+bun --env-file=.env --env-file=.env.local apps/api/scripts/walkthrough-service-binary.ts --private-media --web http://localhost:5300 --tenant "$TEST_SLUG"
+```
+
+两个终端使用同一个 TEST_SLUG，新建租户并通过同源 /svc/wt-<租户标识> 接入示例（4910 端口须空闲）。走查负责临时注册与安装、授权、受管位置证明、合成归档、Chrome 操作和清理；`apps/api/scripts/private-media-example.ts` 负责取件服务与 iframe，不借用别的安装或已有文件。加 --keep 可在自动走查前留 5 分钟手动检查：开发登录选择 Rockie，切到打印的临时租户，打开打印的门户应用地址，选择样本，预览并关闭，再单独下载。若手动撤销了同意，自动走查前请重新授权。自动走查核播放时间与实际保存的字节，结束删除测试资源。目标环境须另核受管池、网关日志遮蔽、浏览器资源及业务权限。
+
 ## 6. 最小可用例子
 
 ```ts

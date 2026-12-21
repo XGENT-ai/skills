@@ -30,7 +30,7 @@ Manifest 的权威载体是一条**市场清单（marketplace listing）**。安
 | `navItems` | `{ id, label, icon, path }[]`，可由租户管理员提升到门户左侧导航的**快捷方式候选**，默认不显示。它不是 App 的导航菜单，App 内导航见 [微应用开发](micro-app.md#设计红线平台一致性) |
 | `helpEntry` | 版头帮助按钮的入口，可空字符串。`"/help"` = App 内路由（宿主置 `?r=`，自动通过档）／`"https://…"` = 外站文档（新标签 + `noopener`，治理档）。不声明就不出这枚按钮 |
 | `dashboardWidgets` | 可加到 Dashboard 的 Widget 声明（**顶层数组**；嵌套的 `dashboard.widgets` 门户从不读取、提交即拒）。契约见 [open-api-and-extensions.md §3](open-api-and-extensions.md#3-dashboard-widget应用动态) |
-| `adminPages` | 两级管理入口：`platform` 为平台管理员、`tenant` 为当前租户管理员。各级可声明 `{ label, path, scopes, schema }`（micro/service），或 `{ route, label }` 嵌入页（仅 micro + embed）；均为治理档。嵌入时 `init.adminPage` 有值、App 只渲染该页。配置作用域与 GET/PUT 合同见 [配置分层](config-placement.md) |
+| `adminPages` | 两级**配置**入口：`platform` 为平台管理员、`tenant` 为当前租户管理员。只放每级一份的参数；业务管理做进应用内导航，见[配置分层](config-placement.md#管理员入口配置走管理页业务管理走应用内)。各级可声明 `{ label, path, scopes, schema }`（micro/service），或 `{ route, label }` 嵌入页（仅 micro + embed）；均为治理档。嵌入时 `init.adminPage` 有值、App 只渲染该页。配置作用域与 GET/PUT 合同见 [配置分层](config-placement.md) |
 | `sensitiveActions` | 需要用户再次验证身份的敏感动作：`[{ key, labelI18n: { "zh-CN", "en"?, "zh-TW"? }, pid, displayFields: ["字段名"] }]`。`key` 在本 App 内唯一；缺 `key`/`pid`/`labelI18n["zh-CN"]` 的条目和重复 key **静默丢弃**，不报错，发布后核对生效声明。增删动作、改 `pid` 或 `displayFields` 均为治理档（只调顺序不算变更），获批后随自动同步到达已装租户（运行期按安装快照判定）。同时要在 `scopes` 声明平台基础 scope `stepup.manage`；运行期未声明的动作报 `STEP_UP_ACTION_NOT_DECLARED`。流程见 [SDK 参考](sdk-reference.md#敏感动作再次验证requeststepup) |
 | `dependencies` | 依赖的其他清单（安装按拓扑序补装；卸载被依赖会拦截）。错误码：`DEPENDENCY_CYCLE`（成环，含依赖自身）、`DEPENDENCY_UNAVAILABLE`（依赖清单不存在，或安装时未上架）、`DEPENDENCY_REQUIRED`（卸载/停用仍被其他已装 App 依赖的 App） |
 | `exchangeTargets` | 经令牌交换读取哪些 App（安装时自动建交换白名单 + consent 共授） |

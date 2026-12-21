@@ -61,3 +61,14 @@
 - 成功后沿用存量保护：署名成员能看、能下；其他成员与（隐私开启时的）租户管理员看不到；你作为所属
   App 可以删除。隐私开启时 `file.uploaded` webhook 不发（既有规则）。
 - 写入记录的 `contentType` 是去掉参数的媒体类型；Files 不把元数据头、解码后的姓名或成员 id 写入自己的日志。
+
+## 5. 私密原件分片归档与定版读回
+
+沿用第 1 节基址和第 4 节两个必填头的格式，**只从 App 后端调用**。使用平台治理的当前安装服务票，读需 `files.read`、写需 `files.write`。要求成员隐私开启、受管空间无历史分享和独立桶凭据，运行方已启用受控写并验证实际落点支持关闭和条件分段读。普通上传和 SDK 二进制上限不变。
+
+1. `GET /private-uploads/capabilities`：只在 `protocol=private-parts-v1` 且 `supported=true` 时分配。`maxBytes=268435456`（含），`partBytes=8388608`，`ttlSeconds=900`。额度另计。404、能力不符或缺少证明时停止，不改走普通上传。
+2. `POST /private-uploads`：带 `Idempotency-Key`、`X-Files-Upload-Metadata` 和 `Content-Type: application/json`，请求体仅 `{size,contentType,digest}`（最多 16 KiB）。依次为原件正整数字节数、原 MIME、全件 SHA-256 的 64 位小写十六进制。超限返回 413。保留同一意图的键和声明，不把名称、署名或凭据放进 URL、幂等键或日志。
+3. 从响应 `data` 读取 `uploadId,state,nextPart,expiresAt,cleanupState`。逐片 `PUT /private-uploads/:uploadId/parts/:n`，`application/octet-stream`，片号从 1 起，只发 `nextPart`，每片 8 MiB，末片发剩余字节。不并发预发。忙、断传或应答丢失先 `GET /private-uploads/:uploadId`，按服务端进度继续；尝试重置时从第 1 片开始。分配应答丢失则原键原声明重查。429 按 `retryAfter` 等待。
+4. 齐片后空体 `POST /private-uploads/:uploadId/finalize`。只有 `state=finalized` 且有 `file` 才算发布，核对原件大小、类型、摘要并保存文件 id 与 revision。合并结果不明时先查询，恢复到 `uploaded` 仍需调用方确认发布。发布前重新核对安装、在职状态与受管位置；外部资格以各自最后一次成功复核为准，隐私、自配与额度在本地提交时裁决。
+5. 放弃未发布件用 `DELETE /private-uploads/:uploadId`；取消不等于清理完成，跟踪 `cleanupState`。取消或过期后，声明保留期间仅同声明可原键重开；异参返回 `IDEMPOTENCY_CONFLICT`。已发布件不可覆盖或替换，修订须新建，删除用 `DELETE /:fileId`，墓碑永久占键（`FILE_GONE`）。同 App 重装不继承旧件，署名成员仍只读。
+6. 每次取件独立核对业务资格和选中版本。按片号顺序 `GET /:fileId/private-content?revision=N&part=n`，只读取本协议的指定版本。检查响应类型及精确片长，拼齐后核全件长度和摘要。HTTP 200 也可能是业务错误信封或 `data:null`；遇拒绝、`REVISION_CONFLICT`、503 或字节不符就停止，不转 latest 或签名地址。浏览器交付见 [SDK 参考](sdk-reference.md)。
