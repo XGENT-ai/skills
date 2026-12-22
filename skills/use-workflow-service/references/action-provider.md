@@ -17,13 +17,13 @@
 | 方法与路径 | 契约 |
 | --- | --- |
 | `GET /workflow/v1/actions` | 当前租户可用动作目录 |
-| `POST /workflow/v1/actions/{key}/submit` | 接收引擎提交；`Idempotency-Key` 头等于 body.submissionKey；15 秒内回答，长任务回 accepted |
+| `POST /workflow/v1/actions/{key}/submit` | 接收引擎提交；`Idempotency-Key` 头等于 body.submissionKey；15 秒内回答，长任务回 accepted，目录与 status 限 10 秒，preview 限 20 秒 |
 | `GET /workflow/v1/actions/{key}/status?businessKey=...&submissionKey=...` | 必须回显 submissionKey；查询零副作用 |
 | `POST /workflow/v1/actions/{key}/cancel` | body `{businessKey,submissionKey,externalRef?}`；幂等、如实报告撤回结论 |
 | `POST /workflow/v1/actions/{key}/preview` | body `{inputs,actor}`，可兼容可选 approvals；零副作用 |
 | `POST /workflow/v1/leases/{leaseKey}/release` | v1.1 可选租约面，见下文 |
 
-目录 data 的顶层为 `{version:"1",actions:[...]}`；每项至少包含 `key,version,supportedVersions,name,inputs,outputs,capabilities,cost,retryable,mustHuman`。`name` 用 `{zh,en,tw}`；输入形状 `{key,type,required,label}`，输出形状 `{key,type}`；capabilities 为 `{preview,cancel,status,subjectCheck}` 布尔值；cost.kind 为 `none|credits|money`。只列可用动作，未安装回业务 `APP_NOT_INSTALLED`。能力版本用整数，旧版本语义必须保留；不支持 operationVersion 时回 `OPERATION_VERSION_UNSUPPORTED`，不能静默按新语义执行。
+目录 data 的顶层为 `{version:"1",actions:[...]}`；每项至少包含 `key,version,supportedVersions,name,inputs,outputs,capabilities,cost,retryable,mustHuman`。`name` 用 `{zh,en,tw}`；输入形状 `{key,type,required,label}`，输出形状 `{key,type}`；capabilities 为 `{preview,cancel,status,subjectCheck}` 布尔值；cost.kind 为 `none|credits|money`。只列可用动作，未安装回业务 `APP_NOT_INSTALLED`。`secrets`、`probe` 两个能力以及提交体的 `secretScope,probe` 是 Task Gateway 的凭证下发与预检专用，其他执行方不声明、不实现。能力版本用整数，旧版本语义必须保留；不支持 operationVersion 时回 `OPERATION_VERSION_UNSUPPORTED`，不能静默按新语义执行。
 
 submit body 由引擎提供：
 
@@ -41,16 +41,18 @@ submit body 由引擎提供：
 }
 ```
 
-`actor.kind` 为 user／service，userId 以 `service:` 开头表示非自然人，不能当用户 ID 查权限。敏感明细留在业务 App，inputs 只传必要引用和展示摘要。submit 的 state 为 `accepted|completed|failed|suppressed`，可回 `externalRef,result,artifacts,reason,retryable,code`。`suppressed` 是业务主动抑制，不能当技术失败自动重试。
+`actor.kind` 为 user／service，userId 以 `service:` 开头表示非自然人，不能当用户 ID 查权限。敏感明细留在业务 App，inputs 只传必要引用和展示摘要。submit 的 state 为 `accepted|completed|failed|suppressed`，可回 `externalRef,result,artifacts,reason,retryable,code`。`suppressed` 是业务主动抑制，不能当技术失败自动重试。拒绝信封若带 `error.details.retryable`，引擎按该值当作一次失败处理；不带则视为不可重试的拒绝。
 
-status 的 state 为 `pending|running|completed|failed|suppressed|unknown`。**unknown 仅表示没有该提交记录**；后端抖动须报不可用，不能返回 unknown。任何已产生效果的提交必须可回查。即使目录声明 `status:false` 或 `cancel:false`，当前引擎仍会调用这两个面，不能留成 404。preview 只在支持时调用，返回 `{verified,plan?,estimatedCost?,reason?}`；未实查回 `verified:false` 及原因，不把未知费用写成零。
+status 的 state 为 `pending|running|completed|failed|suppressed|unknown`。**unknown 仅表示没有该提交记录**；后端抖动须报不可用，不能返回 unknown：连续 5 次 unknown，或连续 8 次传输失败，节点就转为待确认，等人处理。引擎默认按 30 秒到 10 分钟的间隔回查。status 回的 `externalRef` 须与受理时一致。任何已产生效果的提交必须可回查。即使目录声明 `status:false` 或 `cancel:false`，当前引擎仍会调用这两个面，不能留成 404。preview 只在支持时调用，返回 `{verified,plan?,estimatedCost?,reason?}`；未实查回 `verified:false` 及原因，不把未知费用写成零。
 
 ## 两级去重与撤回
 
 - **submissionKey**：同 attempt 重传保持不变，按租户持久化提交记录；回放原结果，不重复执行。
-- **businessKey**：跨 attempt 不变，用于防第二次业务效果；新 submissionKey 也不能重复退款／发布。两个键都按不透明字符串存取，不解析内部结构做业务判断。
+- **businessKey**：跨 attempt 不变，用于防第二次业务效果；新 submissionKey 也不能重复退款／发布。去重的是已产生的效果：前一次 `completed` 就回放原结果；前一次 `failed`、`suppressed` 或已撤住则必须真正重新执行，否则引擎的重试和恢复都会失效。两个键都按不透明字符串存取，不解析内部结构做业务判断。
 - 网络超时不证明未执行；新 attempt 前应能查回旧结果。status／终态回调必须带正确 submissionKey，迟到旧 attempt 不能落定新 attempt。
-- cancel 回 `{state:"canceled"}` 才表示撤回成功且未产生效果；已经有结论时回真实 `completed|failed|suppressed`。成功撤回后同 businessKey 的新 submissionKey 应允许重新执行，已有效果则复用原结论。无法终止的任务如实报告能力／失败，不伪造 canceled。
+- cancel 回 `{state:"canceled"}` 才表示撤回成功且未产生效果；已经有结论时回真实 `completed|failed|suppressed`，并带上与 status 相同的 result／artifacts／reason 等字段，引擎会留档并在恢复时采用。成功撤回后同 businessKey 的新 submissionKey 应允许重新执行，已有效果则复用原结论。无法终止的任务如实报告能力／失败，不伪造 canceled。
+
+以上是普通动作的规则。`agents-runtime/agentRun@1` 另有一套扩展（提交体带 `execution`，运行建成后不再重做，终态含 `stopped`），只由 agents-runtime 实现，其他执行方不要套用。
 
 ## 终态回调与审批对象变化
 

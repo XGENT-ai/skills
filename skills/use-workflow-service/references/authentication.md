@@ -7,6 +7,8 @@
 - **调用 App 自己的 SA**：在调用方 manifest 合并 `serviceScopes += workflow.trigger`，若尚未声明目标命名空间，同时合并 `exchangeTargets += workflow`；由平台批准并授予实际服务权限。服务调用仍走 `client_credentials`，不是用户 token-exchange。只加用户 `scopes` 不会给 SA 加权限。
 - **租户专用脚本／CI**：租户管理员在 `/admin/service-accounts` 为已安装的 workflow 创建凭据，勾选 `workflow.trigger`。可选项来自已安装 workflow 的 `scopes` 快照；找不到时核对安装快照／更新。不要借用 workflow 后端用于自省的 SA 密钥。
 
+取消本服务发起的实例另需 `workflow.cancel`，取得方式相同：调用 App 的 SA 在 manifest 合并 `serviceScopes += workflow.cancel`；租户专用脚本／CI 在自助凭据里勾选它。这个 scope 自 workflow 0.11.0 起提供，更早安装的租户要先由管理员在市场点「有更新」同步安装快照才能勾选。自助凭据的 `azp` 都是 `workflow`，因此同租户勾了它的自助凭据可以互相取消对方发起的实例；要隔离就用调用 App 自己的 SA。
+
 用 HTTP 客户端的 Basic 支持和 JSON 编码器签票：
 
 ```http
@@ -66,7 +68,9 @@ grant_type=urn:ietf:params:oauth:grant-type:token-exchange
 | --- | --- |
 | 401 `INVALID_TOKEN` | 用户票目标、有效期、租户、凭据类型；服务票不要误按目标 audience 判断 |
 | 403 `INSUFFICIENT_SCOPE` | 实际签发 scope、SA 授权或用户交集；声明尚未批准／安装快照过旧也会缺权限 |
-| 403 `INSUFFICIENT_PERMISSION`／`FORBIDDEN` | 用户 PID、候选人／所有权或服务态误入用户操作；scope 不等于角色权限 |
+| 403 `INSUFFICIENT_PERMISSION`／`FORBIDDEN` | 用户 PID、候选人／所有权、服务态误入用户操作，或用户票误入仅限服务票的路由；scope 不等于角色权限 |
+| 403 `START_NOT_ALLOWED` | 该用户不在流程的发起范围内，请管理者调整范围；不要改用服务态绕过 |
+| 403 `CREDENTIAL_PUBLISH_FORBIDDEN` | 引用凭证集的流程只能由租户管理员发布 |
 | `EXCHANGE_NOT_ALLOWED`／`GRANT_NOT_ALLOWED` | A→workflow 交换布线、目标白名单、来源 grant |
 | `EXCHANGE_CONSENT_REQUIRED` | 引导该用户补交换同意，不切高权限 SA |
 | `SECRET_INVALID` | A 的 App Secret 与平台保存值是否一致，别混成 SA Secret |

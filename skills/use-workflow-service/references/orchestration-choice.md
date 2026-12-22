@@ -54,7 +54,7 @@ Skill 是 Agent 按需读取的知识、步骤、脚本与资源包。它能让�
 
 ## 在当前服务中落地
 
-先通过能力／动作目录确认目标租户已有可用执行器，再按 [动作执行面](action-provider.md) 接入；长任务异步受理、可回查、如实处理取消与未知结果。没有已登记的 Agent 执行面时，说明还缺哪段接线，不虚构 `uses: agent/skill` 之类动作，也不把任意 Skill 文件路径塞进 YAML 期待服务端执行。
+先通过能力／动作目录确认目标租户已有可用执行器，再按 [动作执行面](action-provider.md) 接入；长任务异步受理、可回查、如实处理取消与未知结果。源码已支持把 `agents-runtime/agentRun@1` 作为流程里的 Agent 步骤：以实例发起人的资格派发，不支持自动重试，步骤结果 `outcome` 为 `completed|failed|canceled|timed_out|not_dispatched`，要在流程里分别处理就配 `onFailure: continue`。它与 agents-runtime 的联合验收尚未完成，只有目标租户的动作目录列出该动作时才能采用。没有已登记的 Agent 执行面时，说明还缺哪段接线，不虚构 `uses: agent/skill` 之类动作，也不把任意 Skill 文件路径塞进 YAML 期待服务端执行。
 
 [MCP](mcp.md) 是外部 Agent 调用 workflow 的方向，不自动提供 workflow 启动 Agent 的能力。Agent 可以按用户授权建草稿或调用既有流程；发布后的结构仍由已发布版本和引擎规则执行。单个 `ai.structured` 动作也不自动成为有工具循环和会话恢复的 Agent runtime。
 
