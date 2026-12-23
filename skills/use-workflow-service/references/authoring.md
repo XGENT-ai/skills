@@ -4,7 +4,7 @@
 
 | 需求 | REST 路由（相对服务根地址） | 额外权限／说明 |
 | --- | --- | --- |
-| 发现流程、版本、表单 | `GET /v1/workflows`、`GET /v1/workflows/{id}`、`GET /v1/workflows/{id}/versions`、`GET /v1/workflows/{id}/versions/{no}` | 成员不见草稿；版本详情含 `formSchema,definition` |
+| 发现流程、版本、表单 | `GET /v1/workflows`、`GET /v1/workflows/{id}`、`GET /v1/workflows/{id}/versions`、`GET /v1/workflows/{id}/versions/{no}` | 列表可用 `q` 搜名称、`creationSource=user\|app\|unknown` 筛创建来源；成员不见草稿。版本详情含 `formSchema,definition` |
 | 创建草稿 | `POST /v1/workflows`，`{name,description?,templateKey?}`；模板见 `GET /v1/templates` | `workflow:page:designer` |
 | 保存 YAML／JSON | `PUT /v1/workflows/{id}/draft/yaml`，`{yaml}`；或 `PUT .../draft`，`{definition}` | `workflow:page:designer` |
 | 校验、预演 | `POST /v1/workflows/{id}/validate`、`/dry-runs` | `workflow:page:designer`；预演不执行真实动作 |
@@ -61,9 +61,23 @@ forEach 可以嵌套：内层 `items` 指向 `loop.<外层id>.item.<字段>`，�
 
 引擎串行推进嵌套循环，每项耗时和实例详情体积随节点数增长：千项规模的开发机实测约 68 秒、详情响应约 6 MB，不含动作自身耗时。更大的批量交给执行方一次处理。
 
+## Task Gateway 选机
+
+在画布选中自动任务，执行面选 `task-gateway`，设置「区域」或「最低性能」。用 API 或 MCP 时，把下列字段合并到 `xgent.flow/1` 对应动作节点的 `config`，保留原有 `operation`、输入映射和其他配置：
+
+```json
+{"target":"task-gateway","minPerformance":"m","region":"hk","mode":"prefer"}
+```
+
+- 只要求 M 档及以上，单独设置 `minPerformance: "m"` 即可。档位从低到高为 `s < m < l < xl`，用小写。M 允许 M、L、XL，不含未定档机器。选「不限」或省略字段才不按性能过滤，`s` 仍排除未定档机器。
+- 同时指定区域时，先找区内达标的就绪机器。上例中，若区内只有 S、区外有 L，`prefer`（默认）会选区外 L；`require` 不跨区。两种模式都不降档。没有符合条件的就绪机器时，提交返回可重试的 `PLACEMENT_UNAVAILABLE`；是否重试由节点策略决定。
+- 需要复用机器时再配 `affinityKey`、`leaseTtlS`（300–86400 秒）。租约不绕过选机条件，也不保证文件仍在。`leaseKey` 由引擎填写。
+
+不要在节点里嵌套 `placement`，也不要把条件写入动作输入或发起表单。Pipeline YAML 不支持这些选机字段。保存后读回 `draftDefinition`，校验并按授权发布，再对新版本做 `/check`。非法档位报 `BAD_MIN_PERFORMANCE`，给其他执行面配档位报 `BAD_ACTION`。
+
 ## Pipeline YAML
 
-YAML 使用 `name,inputs,steps`；每步唯一 `id`，且恰好有 `uses` 或 `approval` 之一。`needs` 为已有步骤 ID 数组，无依赖步骤可并行；引擎只接受可拆成合法串并联块的结构，不支持任意 DAG。步骤另可写 `name,with,timeout,retry,onFailure,credentials`，顶层可写 `completionNotification:{when?,body}`。解析器不拒绝未知字段，写错或 YAML 不支持的配置（如 `region`、`trigger`）会被静默丢掉，保存后要核对返回的 `definition`。动作键与输入必须来自真实目录。
+YAML 使用 `name,inputs,steps`；每步唯一 `id`，且恰好有 `uses` 或 `approval` 之一。`needs` 为已有步骤 ID 数组，无依赖步骤可并行；引擎只接受可拆成合法串并联块的结构，不支持任意 DAG。步骤另可写 `name,with,timeout,retry,onFailure,credentials`，顶层可写 `completionNotification:{when?,body}`。解析器不拒绝未知字段，写错或 YAML 不支持的配置（如 `region`、`minPerformance`、`trigger`）会被静默丢掉，保存后要核对返回的 `definition`。动作键与输入必须来自真实目录。
 
 以下为待替换目录键与业务字段的结构示例，不是已安装的动作：
 
@@ -92,7 +106,6 @@ steps:
 - `retry:{max,backoff}`：`max` 是重试次数，不含首次，缺省 0；只有执行方声明可重试的失败和步骤超时才会重试。
 - `onFailure`：`fail`（缺省）令实例失败并撤回并行分支；`continue` 沿出口继续，后续步骤要自己判断结果；`manual` 只用于配了人工确认的 `ai.structured`。
 - `credentials`：凭证集 key，只有 Task Gateway 目录声明 `capabilities.secrets` 的动作才会下发，见 [项目构建](project-build.md)。
-- 让多个步骤落在同一台机器上，在 JSON 动作节点的 config 里配 `affinityKey,mode,leaseTtlS`；`region` 指定区域，只对 task-gateway 有效。流程中间有人工审批时把 `leaseTtlS` 配到能覆盖等待时间（上限 86400 秒）。
 
 审批绑定实际需要保护的金额、版本、对象等字段；执行方的权威对象变化检查见 [动作执行面](action-provider.md)。`mustHuman` 用于真实审批节点，不能把动作目录的同名标签当作自动添加审批的保证。
 

@@ -79,7 +79,11 @@ approvals 每项含 `nodeId,taskId,cycle,assigneeId,actedAt,subject,subjectHash`
 
 ## v1.1 可选租约
 
-submit 可带 `placement:{leaseKey,affinityKey?,mode?,region?,leaseTtlS?}`。引擎 leaseKey 为实例 ID；`region` 仅 task-gateway 动作发出（静态区域原样透传）。选机顺序：带 `region` 时先把候选收窄到该区域内的就绪机器，再按 leaseKey → affinityKey 判定——leaseKey 记的节点不在该区域就不沿用、在区域内重选，都没落到节点时派给区域内在途任务最少的机器；区内没有就绪机器时 `require` 回 `PLACEMENT_UNAVAILABLE`，`prefer`／缺省丢掉区域要求、按全部机器重判。不带 `region` 时优先沿用健康 lease，再按 affinity 选择，最后共享派发。`mode` 为 prefer／require，TTL 范围 300–86400 秒。租约复用回 `{placement:{nodeId,reused}}`，只说明路由沿用，不证明磁盘现场仍在。非终态可给 `retryAfterS`，引擎钳制到 2–600 秒。
+正式 submit 配置了派发条件才带 `placement:{leaseKey,affinityKey?,mode?,leaseTtlS?,region?,minPerformance?}`。`leaseKey` 是实例 ID，`mode` 为 `prefer`／`require`，TTL 范围 300–86400 秒。租约复用回 `{placement:{nodeId,reused}}`，只说明路由沿用，不证明磁盘现场仍在。非终态可给 `retryAfterS`，引擎钳制到 2–600 秒。
+
+`region` 和 `minPerformance` 仅发给 Task Gateway。先按[选机条件](authoring.md#task-gateway-选机)筛选，再在候选中尝试复用租约、按亲和键派发。无合格机器时回 `PLACEMENT_UNAVAILABLE`，`error.details.retryable:true`。`prefer` 可放宽区域，不能放宽性能下限。
+
+预检由引擎请求 `GET /workflow/v1/actions/{key}/readiness?minPerformance=m&region=hk&mode=prefer`，三个参数均可省略。`resolution` 表示服务准入，`nodes[].acceptsTasks` 才表示节点是否符合本次条件；不能用节点总数判断就绪。配置区域或档位的只读 `probe` 也带相同选机条件，但不带 `leaseKey`、`affinityKey` 或 `leaseTtlS`。普通执行方不必实现此接口。
 
 支持租约时实现 release：重复释放幂等，未知 key 回 `{released:false}`，不回 404。实例终态后引擎释放，执行方 TTL 兜底；不支持租约不必为普通动作新增现场系统。
 

@@ -1,7 +1,7 @@
 ---
 name: use-workflow-service
-description: '用于判断工作流与 Agent + Skill 的分工，或其他 App／服务经 Portal 接入 workflow，包括发起与取消流程、让流程调用自己的服务、接入项目 CI 构建；不用于 workflow 自身开发发布或仅接 Task Gateway 执行器。提供选型、编排与调用指引。'
-when_to_use: "用户会说「这个流程该用 workflow 还是 agent + skill」「怎么经门户接 workflow」时。"
+description: 'Choose or integrate Workflow via Portal, not Workflow development, release or worker-only setup. Covers Agent + Skill tradeoffs, flow orchestration, MCP, CI and Task Gateway placement.'
+when_to_use: 'Start or cancel a flow, expose an app action, or select CI runners by region and minimum performance.'
 ---
 
 # use-workflow-service
@@ -34,6 +34,7 @@ when_to_use: "用户会说「这个流程该用 workflow 还是 agent + skill」
 | 让 workflow 的动作节点调用自己的服务 | 在自己的服务实现 `/workflow/v1/*`；读 [动作执行面](references/action-provider.md) |
 | 外部编码 Agent 建流程、运行流程 | `/mcp` + 本人签发的 `xuak_`；读 [MCP](references/mcp.md)，写流程时再读编排参考 |
 | 把项目的镜像或产物构建接到 workflow | 内置模板 + 凭证集，用 MCP 或 Open API 发起；读 [项目构建](references/project-build.md) |
+| 为自动任务设置区域、最低性能或排查无可用机器 | 读 [Task Gateway 选机](references/authoring.md#task-gateway-选机)，用画布或 JSON 定义 |
 
 服务根地址为 `https://<portal-host>/svc/workflow`，下文路径均追加在此根地址后。`workflow` 是固定 listing key；`/v1/open/instances` 与执行方的 `/workflow/v1/actions` 是两个方向，不能混用。`API_BASE_URL` 若指向内部 portal-api，只用于平台 API，不能拿它直接拼 `/svc/workflow`。
 
@@ -56,4 +57,4 @@ when_to_use: "用户会说「这个流程该用 workflow 还是 agent + skill」
 
 ## 维护依据
 
-按 `xgent-ai-workflow-service` 提交 `67ecec1`（2026-12-22）的源码核对；manifest 仍为 `0.12.4`，其镜像构建自 `44cdc3a`，正文注明“0.12.4 之后”的内容尚未随镜像发布。本目录可整体导出，所有必读参考都随包携带。维护时若有源码，优先核对 `crates/workflow-server/src/http/{mod,auth,mcp}.rs`、`http/mcp/tools.rs`、`domain/{open,events,instances,workflows,credentials,checks}.rs`、`portal/actions.rs` 与 `engine/yaml.rs`；完整动作契约见源仓 `docs/contracts/workflow-action-contract-v1.md`，项目构建见 `docs/integration/PROJECT-BUILD.md` 与 `docs/contracts/project-runner-protocol-v2.md`。这些路径仅是维护线索，不是使用依赖。目标环境可能落后于源码，需单独验证能力。
+按 Workflow `0.13.0`（源码 `03d6fb9`）核对；最低性能选机要求 Task Gateway `1.15.0` 或更高版本。本目录可整体导出，所有必读参考都随包携带。维护时若有源码，优先核对 `crates/workflow-server/src/http/{mod,auth,mcp}.rs`、`http/mcp/tools.rs`、`domain/{open,events,instances,workflows,credentials,checks}.rs`、`portal/actions.rs` 与 `engine/yaml.rs`；完整动作契约见源仓 `docs/contracts/workflow-action-contract-v1.md`，项目构建见 `docs/integration/PROJECT-BUILD.md` 与 `docs/contracts/project-runner-protocol-v2.md`。这些路径仅是维护线索，不是使用依赖。目标环境可能落后于源码，需单独验证能力。

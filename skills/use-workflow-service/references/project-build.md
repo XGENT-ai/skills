@@ -17,7 +17,7 @@
 - `--version`：stdout 只输出三段数值版本（无 `v` 前缀、无预发布后缀）和一个换行。
 - `--build`（镜像）：按环境变量 `CI_IMAGE,CI_PLATFORM,CI_BUILDER,CI_BUILD_ARGS_JSON,CI_COMMIT,CI_VERSION` 生成本地单架构镜像，不推送；标签 `org.opencontainers.image.revision` 与 `org.opencontainers.image.version` 必须等于提交与版本。runner 核验身份后统一推送，脚本不碰镜像仓库凭证。
 - `--build`（产物）：在 `CI_DIST_DIR` 生成 `CI_TARGETS_JSON` 各 target 的归档与 checksum；`--publish-shard`、`--publish` 负责上传，R2 目标与凭证只在上传阶段给出。
-- arm64 节点可能是 macOS 宿主上的 Docker，脚本不要假定宿主是 Linux。
+- Linux arm64 镜像和产物分片可由 Apple Silicon Mac 上的 Docker 构建。Mac 承接 `ci.dist.build.arm64` 需 runner bundle ≥ 1.0.14；在 Linux 容器内编译并导出到 `CI_DIST_DIR`，不要在宿主直接运行 Linux 程序。`ci.dist.publish` 仍在 Linux amd64 执行。
 
 镜像 tag 固定为 `v<version>-<commit 前 7 位>`。tag 已存在且身份一致就复用，被其他提交占用则报 `TAG_EXISTS`，不会覆盖。
 
@@ -27,7 +27,7 @@
 
 | 路由 | 权限 | 说明 |
 | --- | --- | --- |
-| `GET /v1/credentials` | 流程管理者 | 各集的 `scope` 与条目元数据（名称、版本、公钥与指纹），无值；0.12.4 之后的版本另带 `tenantId` |
+| `GET /v1/credentials` | 流程管理者 | 每项含 `tenantId,scope,entries`；条目只含元数据（名称、版本、公钥与指纹等），不回传密钥值 |
 | `PUT /v1/credentials/{set}/{name}` | 租户管理员 | `{value}`，1–65536 字节；集不存在即创建 |
 | `POST /v1/credentials/{set}/{name}/ssh-key` | 租户管理员 | 生成或轮换部署密钥，须带 `Idempotency-Key` 头，同键重放回同一把公钥 |
 | `DELETE /v1/credentials/{set}/{name}` | 租户管理员 | 不存在回 `data:null` |
@@ -43,10 +43,12 @@
 
 ## 建流程、发布与预检
 
-1. 从模板 `project-image-build`（双架构镜像）或 `project-dist-build`（双架构产物加发布）建草稿，替换仓库、镜像仓库路径或 R2 目标，为每个动作节点选凭证集。发起表单只有 `commit` 与 `version`。
+1. 从模板 `project-image-build`（双架构镜像）或 `project-dist-build`（双架构产物加发布）建草稿，替换仓库、镜像仓库路径或 R2 目标，为每个动作节点选凭证集。需要限制构建机器时，为对应动作配置[区域与最低性能](authoring.md#task-gateway-选机)。发起表单只有 `commit` 与 `version`。
 2. 发布。引用凭证集的流程只能由租户管理员发布，否则 403 `CREDENTIAL_PUBLISH_FORBIDDEN`。
 3. 按需 `PUT /v1/workflows/{id}/start-scope`，规则见[编排参考](authoring.md)。它不约束服务态、定时与事件发起，凭证集权限较大时这些入口要另行核对。
-4. `POST /v1/workflows/{id}/check` 预检当前已发布版本，之后 `GET` 同一路径读结果。步骤依次为 `model,readiness,credentials,probe`，探测只读、最长等 5 分钟。结果仅供参考，不阻止发布或发起；版本或凭证变化后重跑。
+4. `POST /v1/workflows/{id}/check` 预检当前已发布版本，之后 `GET` 同一路径读结果。步骤依次为 `model,readiness,credentials,probe`，只读探测最长等 5 分钟。核对 `data.id`、`versionNo` 和各节点结果；`running` 时继续 GET，不重复 POST。结果仅供参考，不阻止发布或发起；版本或凭证变化后重跑。
+
+预检会按每个动作的选机条件检查就绪。`git`、`r2` 探测通过只说明能读仓库、签名列举对象，不证明能编译或上传。验证分片交付时用获准的测试凭证，从一开始就选隔离前缀：构建前就可能写入 `ci-build.json`。核对归档、校验文件与 `ci-<target>.json` 回执的提交、版本、目标和摘要。
 
 保留模板里动作步骤的长超时（PT4H）：时间从提交算起，包含排队。
 
@@ -76,7 +78,8 @@
 | `START_NOT_ALLOWED` | 请管理者调整发起范围 |
 | `CREDENTIAL_MISSING` | 按回包的集名与条目名补齐，再预检 |
 | `SECRETS_UNAVAILABLE`（503） | 凭证托管暂不可用，稍后重试或找平台运维 |
-| `CAPABILITY_DISABLED`、`RUNNER_NOT_APPROVED`、`RUNNER_UNAVAILABLE`、`RUNNER_OUTDATED` | 找平台运维核对动作目录、租户批准和节点状态 |
+| 预检 `RUNNER_UNAVAILABLE`、提交 `PLACEMENT_UNAVAILABLE` | 核对服务可达性、就绪节点的实际档位和区域；不要为通过预检擅自降低下限 |
+| `CAPABILITY_DISABLED`、`RUNNER_NOT_APPROVED`、`RUNNER_OUTDATED` | 找平台运维核对动作目录、租户批准和节点状态 |
 | `FETCH_FAILED`、`GIT_UNAVAILABLE` | 核对部署公钥是否已加到仓库、仓库路径与网络 |
 | `COMMIT_NOT_FOUND`、`VERSION_MISMATCH` | 核对完整 SHA 和该提交声明的版本 |
 | `TAG_EXISTS`、`ARTIFACT_MISMATCH` | 已被其他提交占用，换提交或版本，不覆盖 |

@@ -1,6 +1,8 @@
 # Agent 的 MCP 接入
 
-地址 `https://<portal-host>/svc/workflow/mcp`，只支持带 Bearer `xuak_` 的 POST JSON-RPC；无会话、不开 SSE，GET／DELETE 返回 405。Agent 密钥由用户本人在 workflow 版头帮助进入的“Agent 接入”页签发，明文仅回显一次；不要自动代签、写入仓库或日志。普通 TDT／服务密钥不能访问 MCP，`xuak_` 也不能访问 REST。
+从工作流左栏「Agent 接入」复制 `https://<portal-host>/svc/workflow/mcp`。门户页面可能由 CDN 提供，地址栏的域名不一定是服务域名。密钥由用户本人在该页签发，明文仅回显一次；不要自动代签、写入仓库或日志。
+
+只支持带 Bearer `xuak_` 的 POST JSON-RPC；无会话、不开 SSE，GET／DELETE 返回 405。普通 TDT／服务密钥不能访问 MCP，`xuak_` 也不能访问 REST。
 
 密钥能力为 `read,run,author,publish`，只是工具能力上限；每次调用仍复核属主当下角色与 PID、本地绑定、到期和吊销。先 initialize，再发 `notifications/initialized`（通知回 202 空体），然后 tools/list，以真实返回的工具与 inputSchema 为准：
 
@@ -28,6 +30,8 @@
 ## 普通流程
 
 先 workflow_list 看 `canStart`（`false` 表示不在该流程的发起范围内，强行发起得 `START_NOT_ALLOWED`），再 workflow_get 核对流程版本／发起表单；需要设计时先 action_catalog 查真实 target 和输入输出。workflow_create 的 templateKey 与 yaml 二选一；已返回 id 但 `saved:false` 时修改同一 id，不反复创建。workflow_update_draft 的 yaml 与 definition 二选一。语义错误可能保存成功仍有 errors，发布前读取 [编排参考](authoring.md) 的内层结果规则。
+
+要为 Task Gateway 动作[设置区域或最低性能](authoring.md#task-gateway-选机)，先用 `workflow_get` 取完整 `draftDefinition`，修改对应节点的 `config`，再用 `workflow_update_draft` 传 `id` 和完整 `definition`。这会清除草稿 YAML；原流程用 YAML 维护时，先确认是否改用 JSON。`workflow_validate` 不代替已发布流程的预检，后者走工作流页面或用户 REST 接口。
 
 发起示意，ID／输入必须替换成发现的值：
 
