@@ -5,7 +5,7 @@ description: '用于服务提供方发布执行服务与 Workflow 动作到 Task
 
 # use-task-gateway
 
-服务提供方负责执行能力的契约、Worker 交付、目录发布与实际验收；调用方 App 从目录发现能力，形成业务执行记录 → 提交任务 → 保存 task_id → 查询进度 → 消费终态结果的闭环。普通 App 默认走 Portal HTTP 租户面；节点反向领取任务，网关不直接执行 payload 中的命令。
+服务提供方负责执行能力的契约、执行器交付、目录发布与实际验收；平台机器尽量由 Task Gateway 统一管理，其他项目需要机器或改动执行器时提 CR；调用方 App 从目录发现能力，形成业务执行记录 → 提交任务 → 保存 task_id → 查询进度 → 消费终态结果的闭环。普通 App 默认走 Portal HTTP 租户面；节点反向领取任务，网关不直接执行 payload 中的命令。
 
 ## 先确定接入边界
 
@@ -18,14 +18,15 @@ description: '用于服务提供方发布执行服务与 Workflow 动作到 Task
 | 服务提供方发布/更新执行能力、登记服务或 Workflow 动作目录 | [references/publishing.md](references/publishing.md)；涉及 Worker 安装时再读 workers.md |
 | 用户代表调用、后台 SA、manifest 与换票排错 | [references/authentication.md](references/authentication.md) |
 | HTTP 提交、持久化、幂等、状态、取消、回调、重试 | [references/task-api.md](references/task-api.md) |
-| 新接 VM/CLI/API 执行能力、定 agent 装在哪、SSH 部署能力确认、任务一直 pending 或领取后失败 | [references/workers.md](references/workers.md) |
+| 需要平台机器、更换执行器镜像或参数、扩容、机器离线或不接单，向 Task Gateway 提 CR | [references/machines.md](references/machines.md)，内含可复制的 CR 模板 |
+| 编写执行器与服务配置、新接 VM/CLI/API 执行能力、定 agent 装在哪、SSH 部署能力确认、任务一直 pending 或领取后失败 | [references/workers.md](references/workers.md) |
 | 明确接入 workflow 引擎动作目录、placement/lease 或运行中止 | [references/workflow-actions.md](references/workflow-actions.md)；先核验引擎专用身份 |
 
 实施普通 App 接入时读取 authentication.md 与 task-api.md；已有执行服务时不用改节点部署。
 
 ## 提供方发布责任
 
-服务提供方在自己的发布流程中维护服务配置、执行器与动作定义，交付匹配的 Worker/依赖，并负责目标环境登记、读回和真实执行验收。已有授权覆盖目录写入时直接使用现有 API；没有权限时交付可执行的登记材料和具体权限缺口，由具备权限的发布者落地，不能把平台权限视为默认拥有。
+服务提供方在自己的发布流程中维护服务配置、执行器与动作定义，交付匹配的执行器/依赖，并负责目标环境登记、读回和真实执行验收。平台机器上的安装与变更由 Task Gateway 按 CR 执行，提供方不自行登录机器改动。已有授权覆盖目录写入时直接使用现有 API；没有权限时交付可执行的登记材料和具体权限缺口，由具备权限的发布者落地，不能把平台权限视为默认拥有。
 
 服务目录与 Workflow 动作目录分别登记；只用普通任务不必新增动作。租户服务可由租户管理员创建；平台服务及 Workflow 动作当前仍走 ops 权限门，不存在普通 App SA 自助发布平台目录的接口。目录可见、镜像已推送或节点在线都不等于执行能力已验收，发布完成以目标环境真实回执为准。
 
@@ -51,7 +52,7 @@ description: '用于服务提供方发布执行服务与 Workflow 动作到 Task
 5. **区分重传和重做。** 提交结果不确定时，在相同租户和来源归因下重用原 key 与原请求。预算耗尽后保留可恢复记录，不无界重试；不要换 key 规避冲突。明确决定重做已失败的业务执行才建立新 attempt；网关去重不保证执行副作用恰好一次。
 6. **保留业务权限。** Gateway 详情和取消目前只按租户校验；同租户其他用户/来源 App 的任务不会自动被隔离。任何 task_id 都先经本 App 的业务记录授权，再向网关查询或取消；不以“能读到任务”判定访问权。
 
-普通任务请求采用 `snake_case`；workflow 动作面采用另一套 `camelCase` 契约。不要把 `taskId/submissionKey/placement/abortIfRunning` 填进普通 `/v1/tasks` 并期待生效。普通面只能取消 pending，停止等待也不代表远端执行已停止。
+普通任务请求采用 `snake_case`；workflow 动作面采用另一套 `camelCase` 契约。不要把 `taskId/submissionKey/abortIfRunning` 填进普通 `/v1/tasks` 并期待生效；`placement` 在普通面只认 `region` 与 `mode`，租约、亲和键和最低性能档位仅 workflow 动作面可用。普通面只能取消 pending，停止等待也不代表远端执行已停止。
 
 ## 验证与交付
 
@@ -63,6 +64,6 @@ description: '用于服务提供方发布执行服务与 Workflow 动作到 Task
 
 ## 契约维护依据
 
-本包是可整目录搬走的独立说明，不依赖任何仓库源码或文档路径；只看这一包就能完成接入。所述行为按 2026-12-03 的网关能力核对：任务接入契约、SSH 接入与服务机构升级、机器地址上报（agent 1.9.1）、平台自有机器可位于私网、handler bundle 与 workflow 动作的密钥交付。
+本包是可整目录搬走的独立说明，不依赖任何仓库源码或文档路径；只看这一包就能完成接入。所述行为按 2026-12-23 的网关 1.15.1 与 agent 1.11.3 核对：任务接入契约、按区域与性能档位派发、平台机器统一管理、Linux 与 macOS 的 SSH 部署、单机多服务各自的派发字段、handler bundle 与 workflow 动作的密钥交付。
 
 部署可能落后于本节：接入前用目标环境自己能读到的东西核实 —— `GET /v1/onboarding` 的 `auto_deploy` 与 `binaries`、readiness 里的 `agentVersion`/`bundleCurrent`/`secretsSupported`、节点心跳字段，以及一次真实提交到终态的闭环。本节与实测冲突时以实测为准，并把差异反馈给网关维护方，不要自行把接口行为改写成另一套。

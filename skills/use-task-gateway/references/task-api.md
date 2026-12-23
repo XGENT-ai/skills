@@ -43,6 +43,7 @@ curl 示例仅展示传输；实现中还须检查 HTTP 状态及响应 `ok`，�
 - `payload` 在网关层可为任意 JSON；执行器 dispatch 从配置的 dot-path 读取服务名。常用 `payload.service == service_name == agent services[].name`；嵌套路径则按执行配置传。没有该字段仍可能受理，随后报 `service_key_missing/mismatch`。
 - `metadata` 必须是 string → string；对象/数字先按业务约定序列化。`_` 开头的键保留给网关，调用方提供时会被剥离。普通 metadata 不构成可信身份。
 - `streaming` 默认 false；true 还需要流式 executor 配置，不会自动改造 CLI。
+- `placement` 可选，形如 `{"region": "ap-singapore", "mode": "prefer"}`，把任务派给该区域一台就绪机器。`region` 必填，为 1–32 个小写字母、数字和中间的连字符，格式不对返回 `VALIDATION_FAILED`。`mode` 默认 `prefer`：该区域没有就绪机器时任意机器都可领取；`require` 则返回 `PLACEMENT_UNAVAILABLE`，任务没有创建，稍后用原 key、原请求重试。普通面不支持指定最低性能档位，写了 `minPerformance` 也不会生效。
 - `callback_url` 可选，缺省可能继承租户默认回调。payload 会在详情回显，凭据应留在后端/执行器环境，勿随任务传。
 
 ## 持久化与幂等
@@ -54,7 +55,7 @@ curl 示例仅展示传输；实现中还须检查 HTTP 状态及响应 `ok`，�
 | 情况 | 处理 |
 | --- | --- |
 | 网络超时/断线，提交是否落地未知 | 原身份归因、原 key、原请求体重传，取得原 task_id |
-| 同 key 改了 service/payload/metadata/streaming/callback_url | `IDEMPOTENCY_CONFLICT`；检查业务记录，不改 key 掩盖问题 |
+| 同 key 改了 service/payload/metadata/streaming/callback_url/placement | `IDEMPOTENCY_CONFLICT`；检查业务记录，不改 key 掩盖问题 |
 | 已确认失败，产品策略决定重新执行 | 创建新 attempt 和新 key；旧 key 只会回放旧任务 |
 | TDT 到期 | 合法刷新/重取，维持原 tenant 和 origin；换成不同 azp 的 SA 可能变成新去重空间 |
 
@@ -115,7 +116,8 @@ curl 示例仅展示传输；实现中还须检查 HTTP 状态及响应 `ok`，�
 | 404/502 或非 JSON | Gateway 安装/启用、实际基址、Portal 反代；是否误拼内部 API_BASE_URL |
 | `NOT_FOUND` | 服务物理名、租户可见性、provisioned；任务是否属于当前租户或已过保留期 |
 | `VALIDATION_FAILED` | 幂等头、JSON、metadata 字符串值、callback SSRF |
-| 长期 pending | 服务 active_nodes、gRPC 出站连接、节点 token 服务集合、并发容量 |
+| 长期 pending | 服务 active_nodes、机器是否被排空、gRPC 出站连接、节点 token 服务集合、并发容量；平台机器的自查与上报见 [machines.md](machines.md) |
+| `PLACEMENT_UNAVAILABLE` | `require` 的区域没有带该标签且正在接单的机器；可改用 `prefer` 或稍后重试 |
 | 领取后失败 | 对齐 payload dispatch 路径、执行程序/运行账号、依赖、环境凭据与 stderr |
 
 不要求调用方自行实现网关的 canonical JSON 摘要：保存并重传原请求即可。

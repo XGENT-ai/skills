@@ -13,6 +13,7 @@
 | 方法与路径 | 要点 |
 | --- | --- |
 | GET `/workflow/v1/actions` | `data.actions` 为当前动作目录；从中选择真实 key、版本和输入/输出字段 |
+| GET `/workflow/v1/actions/{key}/readiness` | 提交前查目标服务的节点状态；可带 `region`、`minPerformance`、`mode`，按提交时的同一规则计算 `nodes[].acceptsTasks` |
 | POST `/workflow/v1/actions/{key}/submit` | 必须有 Idempotency-Key 头，body submissionKey 不能代替 |
 | GET `/workflow/v1/actions/{key}/status?submissionKey=...&businessKey=...` | 用提交头的值回查；业务键复用时也带 businessKey |
 | POST `/workflow/v1/actions/{key}/cancel` | body submissionKey，可带 businessKey、abortIfRunning |
@@ -61,7 +62,24 @@ businessKey 的提交查重范围实际为 `(tenant, target service)`，摘要�
 
 ## placement / lease
 
-解析顺序：活跃 lease 的健康节点 → affinityKey 一致性哈希 → 共享队列。prefer 默认允许回退；require 缺 leaseKey/affinityKey 时 VALIDATION_FAILED，有 leaseKey 但 lease/哈希均无法派发时返回 PLACEMENT_UNAVAILABLE + error.details.retryable=true。仅有 affinityKey 的哈希路径即使 require 也可回退共享队列，不能当强制粘连。哈希随节点池变动，不代表固定物理机器。
+### 按区域与性能选机器
+
+`placement.region` 与 `placement.minPerformance` 可单独或组合使用，标签由机器管理者设置，见 [machines.md](machines.md)。
+
+```json
+{"placement": {"region": "ap-singapore", "minPerformance": "m", "mode": "prefer"}}
+```
+
+- `minPerformance` 取 `s`、`m`、`l`、`xl`，表示最低档位；两种 mode 下都不会降档，未定档的机器不参与。
+- `region` 在 `prefer` 下没有合适机器时可跨区，`require` 下不可跨区。
+- 没有机器满足硬条件时提交返回 `PLACEMENT_UNAVAILABLE`、`error.details.retryable=true`，任务不入队；取值非法返回 `VALIDATION_FAILED`。
+- 先按这些条件筛出机器，再在其中复用 lease、按 affinityKey 哈希，仍未选中则派给负载最低的一台。lease 所在机器不满足条件时不会沿用。
+
+提交前可用 readiness 带同样参数查询：`resolution` 是服务准入结论，被拒时没有 `nodes`；准入后列出全部节点，`acceptsTasks=true` 才是可接单的，另有 `health`、`cordoned`、`draining`、`inFlight`、`agentVersion`、`secretsSupported`、`bundleCurrent` 供排查。结果以实际提交时为准。
+
+### 未指定区域和档位时
+
+解析顺序：活跃 lease 的健康节点 → affinityKey 一致性哈希 → 共享队列。prefer 默认允许回退；require 且 leaseKey、affinityKey、region、minPerformance 都没给时 VALIDATION_FAILED，有 leaseKey 但 lease/哈希均无法派发时返回 PLACEMENT_UNAVAILABLE + error.details.retryable=true。仅有 affinityKey 的哈希路径即使 require 也可回退共享队列，不能当强制粘连。哈希随节点池变动，不代表固定物理机器。
 
 leaseTtlS 默认 7200，钳制到 300–86400；带同 lease 的提交及回放会尽力单调延长 TTL。长审批窗口要覆盖等待期；TTL 过后不可承诺现场仍在。placement.nodeId 为实际/定向节点，reused=true 仅表示复用了活跃租约路由，不是现场存在证明。
 

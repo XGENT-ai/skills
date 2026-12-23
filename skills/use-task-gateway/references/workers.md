@@ -1,10 +1,10 @@
 # 执行服务与 VM 对齐
 
-仅在需要新增执行能力或排查执行端时使用本参考。服务提供方发布目录及交付责任见 [publishing.md](publishing.md)。调用已有服务的 App 只需掌握其 payload/结果契约，不必安装 agent。
+仅在需要新增执行能力或排查执行端时使用本参考。服务提供方发布目录及交付责任见 [publishing.md](publishing.md)；平台机器由 Task Gateway 统一管理，安装、换镜像与扩容按 [machines.md](machines.md) 提 CR，本页的安装步骤供机器管理者与租户自有机器使用。调用已有服务的 App 只需掌握其 payload/结果契约，不必安装 agent。
 
 ## 服务与机器的分工
 
-App 调用 `service_name`，节点反向领取该服务队列；普通任务请求没有用于直接指定机器的 `host_id/node_id/cwd`。确需某 VM 上的本地仓库/CLI 会话时，可将专门服务只部署到该 VM，并保存业务工作区到服务名的绑定。现有服务亲和配置可影响分配，但普通 metadata 不是任意节点派发接口。
+App 调用 `service_name`，节点反向领取该服务队列；普通任务请求没有用于直接指定机器的 `host_id/node_id/cwd`，只能用 `placement.region` 选区域。确需某 VM 上的本地仓库/CLI 会话时，可将专门服务只部署到该 VM，并保存业务工作区到服务名的绑定。现有服务亲和配置可影响分配，但普通 metadata 不是任意节点派发接口。
 
 租户管理员创建 `POST /v1/services`（`task_gateway.admin` + 用户 admin role），填写展示名、描述、可选 template_id 和超时；保存服务器返回的真实 name，创建体中的 name 不用于指定物理名。服务 `provisioned=false` 时用 `POST /v1/services/{name}/provision` 修复队列，无需重复创建。
 
@@ -38,7 +38,11 @@ agent 是那台 VM 的执行者，必须作为宿主机上的服务运行：SSH 
 
 平台自有机器可以位于私网：登记时接受 RFC1918、CGNAT（tailnet 常用的 100.64/10 段）与 IPv6 unique-local 地址，由网关配置 `deploy.allow_private_hosts_for_platform` 控制，生产镜像默认开启。租户自有机器仍只接受公网地址，登记私网地址返回 `HOST_ADDRESS_FORBIDDEN`；回环、链路本地与未指定地址对任何一方都拒绝，平台的例外不包含把网关指向自己或云元数据端点。因此同一台 NAT 后的机器，只有走运维面以平台身份登记才能成为 SSH 托管主机。
 
-接入用 `ubuntu`、`root` 还是普通用户取决于目标机，该用户须能免密 `sudo -n`（安装器以 root 写入 systemd 单元与 `/etc/xgent-agent`）。
+支持 `linux-amd64`、`linux-arm64`（需 systemd）与 `darwin-amd64`、`darwin-arm64`（macOS 11 及以上），所选平台与目标机不符时拒绝安装。目标机还需公钥登录、`tar`，以及到 agent 下载地址和网关 gRPC 地址的出站连接。
+
+接入用 `ubuntu`、`root` 还是普通用户取决于目标机，该用户须能免密 `sudo -n`（安装器以 root 写入系统服务与 `/etc/xgent-agent`）。安装后 Linux 上的 agent 以系统用户 `xgent-agent` 运行，执行器要用 Docker 或读写业务目录时须先给该用户授权；macOS 上以 root 的 LaunchDaemon 运行。
+
+SSH 部署的机器一台只有一个 agent，全部服务合成一份配置。部署在每个服务都收到新 agent 的心跳后才算成功，失败会恢复上一个版本。从手工接入改为 SSH 部署时，确认新节点接单后停掉旧 agent、吊销旧 Node Token 并移除旧节点登记。
 
 ## 服务级滚动升级
 
@@ -48,7 +52,7 @@ agent 是那台 VM 的执行者，必须作为宿主机上的服务运行：SSH 
 
 ## 任务密钥（仅 workflow 动作面）
 
-动作面提交可带 `secretScope`（格式同密钥作用域）：agent 在启动 handler 前通过 `FetchTaskSecrets` 拉取该作用域的当前条目，只落在宿主机内存盘（`/run/xgent-agent/tasks/<task_id>/secrets/`）并以 `XGENT_TASK_SECRETS_DIR` 告知执行器；不写盘、不入 payload、不入日志。需要该能力时动作要声明 `capabilities.secrets`，否则带作用域提交回 `CAPABILITY_DISABLED`。
+动作面提交可带 `secretScope`（格式同密钥作用域）：agent 在启动 handler 前通过 `FetchTaskSecrets` 拉取该作用域的当前条目，只落在宿主机内存盘（Linux 为 `/run/xgent-agent`，macOS 为 `/private/var/run/xgent-agent`，其下 `tasks/<task_id>/secrets/`）并以 `XGENT_TASK_SECRETS_DIR` 告知执行器；不写盘、不入 payload、不入日志。需要该能力时动作要声明 `capabilities.secrets`，否则带作用域提交回 `CAPABILITY_DISABLED`。
 
 节点侧三个前提缺一不可：`secrets_root` 是内存盘（agent 心跳的 `supports_task_secrets` 为 true 才算具备），gRPC 链路已加密，网关支持该接口。任一不满足时带作用域的任务在 handler 启动前以 `TASK_SECRETS_UNAVAILABLE` 失败；不带作用域的任务不受影响。取值/轮换由写接口完成，回读只返回元信息（版本、指纹），不回显值。
 
@@ -81,13 +85,27 @@ services:
       max_bytes: 1048576
 ```
 
+一台机器有多个服务、且各自 payload 写服务名的位置不同时，在服务条目内单独设置；没有设置的服务沿用顶层值。需要 agent 1.11.3 及以上：
+
+```yaml
+service_key:
+  path: "service"
+services:
+  - name: "report-worker-a1b2c3-d4e5"
+    # executor 等其余配置同上
+  - name: "video-worker-f6a7b8-c9d0"
+    service_key:
+      path: "inputs.service"
+    # executor 等其余配置同上
+```
+
 agent_id 应稳定，不在每次重启时随机生成，尤其使用 lease 时。Node Token 必须允许配置中的所有服务且租户归属相符。开发明文 gRPC 可按实际部署将 tls 设为 false；生产使用平台给定 TLS 地址和信任配置，不默认跳过验证。
 
 服务 `task_timeout_secs` 应覆盖执行器 timeout 并留出回传余量。App 的 HTTP/观察超时不替代上述执行时限。
 
 ## payload 与执行模式
 
-`service_key.path` 是从提交 payload 读取服务名的 dot-path。本例要求 `payload.service` 等于服务真实 name；该校验发生在执行侧。stdin 只收到整个 payload，HTTP metadata 不自动并入 stdin。需要 operation/report_id/workspace_id 等参数时放入 payload，并在适配器中校验。
+`service_key.path` 是从提交 payload 读取服务名的 dot-path，服务条目内的设置优先于顶层。本例要求 `payload.service` 等于服务真实 name；该校验发生在执行侧。stdin 只收到整个 payload，HTTP metadata 不自动并入 stdin。需要 operation/report_id/workspace_id 等参数时放入 payload，并在适配器中校验。
 
 | executor kind | 适用能力 |
 | --- | --- |
