@@ -359,6 +359,13 @@ Kafka 当权威业务记录系统。权限按 App 隔离，App 自行实现租�
 `app_doc_search:<口令>`、NAME `app_doc_search`；换版与重批沿用原值，不静默轮换。这三个键不要写进
 `descriptor.env` / envFile，那里的同名值会覆盖平台注入。
 
+两条运维事实（平台侧，App 不用改清单）：① URI 里的 `vectordb-proxy:19530` 只在门户主机的容器网络里可解析；
+   落到远端 Docker 主机的 App 要用向量库时，由平台再登记一条同类档案（容器视角地址换成远端主机连得上的地址），
+   审批人批准前改选，清单仍写 `main`。② 平台更换或清空向量库实例后，老 App 的库 / 用户不在新实例里，而平台的
+   供给记录仍在——重批会沿用旧值、不重建用户，向量调用会报鉴权失败。恢复：平台侧删掉该 App 的三条
+   `listing_platform_env` 记录，下一次批准或「一键取值」按新实例重建库 / 角色 / 用户并注入新 TOKEN（口令会变，
+   容器随换版重启）。
+
 一盒里 `up` 不常驻向量库；`onebox.sh add doc-search --manifest ./app.manifest.json --image <镜像>` 按需建专用桶、
 确认 Kafka 就绪并建 `vectordb` 账号与 `vectordb-` 前缀 ACL、启动 `vectordb` + `vectordb-proxy`，
 通过经 WAL 建删临时集合的切换门后登记 `vectorStore:main` 档案、建库 / 角色 / 用户并写入三键。口令写入只显示
