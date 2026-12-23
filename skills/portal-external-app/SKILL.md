@@ -64,6 +64,7 @@ description: '用于开发、接入或排查 XGENT Portal App，以及开发计�
 | 实现/评审资源服务器（四道闸、SDK 鉴权缓存、health、env、认证面划界、配置面） | [集成契约](references/integration-contract.md)；鉴权缓存选型与用法见 [§3.3](references/integration-contract.md#33-app-后端鉴权缓存) |
 | 实现 `/health`、出仓迁移、发布镜像或健康检查失败（必读） | [references/health-contract.md](references/health-contract.md)：两种正确实现、实际判据、发布前检查命令 |
 | 写 manifest、注册布线、一盒联调、排查 | [references/registration-and-onebox.md](references/registration-and-onebox.md) |
+| 外部客户端用 gRPC 连 App（主容器或组件的公开 gRPC 服务、长流、从固定口迁移） | [集成契约 §1.4](references/integration-contract.md#14-公开-grpc-服务) |
 | 匿名页、后端直出 HTML、公开站点/独立域名、旧链接或 listingKey 迁移 | [references/public-entrypoints.md](references/public-entrypoints.md)：现有 /apps、/svc、Sites 三种通路及各自责任 |
 | 将本 App 的图片/视频/PDF 发布为不过期、可吊销的固定内容 URL | [references/files-stable-links.md](references/files-stable-links.md)：特权 scope 申请、服务态签发、轮询、公开读取与生命周期 |
 | 服务账号写进应用空间的文件，要让作者本人在文件管理里看得到 | [references/files-member-docs.md](references/files-member-docs.md)：`onBehalfOf` 署名、成员只读可见、成员内容隐私开关 |

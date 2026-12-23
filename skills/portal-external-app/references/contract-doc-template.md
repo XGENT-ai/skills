@@ -80,7 +80,7 @@
 （/health 单独验收：附 scripts/verify-health.ts 对待发布镜像直连及 /svc/<key>/health 的 ready 结果；新增/修改时在隔离环境验证依赖故障的 not-ready，恢复后再验 ready。不得只贴 HTTP 200。）
 
 ## 9. 信任边界（如有）
-（自有认证面清单：API-Key/节点 Token/admin 会话/gRPC 端口——哪些绝不从 /svc 暴露；
+（自有认证面清单：API-Key/节点 Token/admin 会话/gRPC 端口——哪些绝不从主 `/svc/<key>` 暴露，哪些以 `httpPorts` 或组件经独立的 `/svc/<key>.<name>` 公开，哪些 gRPC 服务以 `grpc.services` 公开；
 MCP/stdio 之类免鉴权面的使用限制；破玻璃通道的启用条件。）
 ```
 
@@ -93,4 +93,4 @@ MCP/stdio 之类免鉴权面的使用限制；破玻璃通道的启用条件。�
 - §7b 若有配额诉求：模型是否二选一说清、role key 是否已在 manifest 的 `seatRoles` 里声明、`seats.read` 是否走了 `privilegedServiceScopes` 申请（写进 `serviceScopes` 是打回信号）、gauge 指标是否已在 manifest `usageMetrics` 里声明、`available=null` 是否按放行处理；
 - §7 两问是否有显式答案：迁移 argv（**必须在镜像里**，不接受「脚本在我们 repo」）、每租户 bootstrap（目前门户无钩子，要显式定方案）；
 - §7/§8 的健康接口是否符合 [health-contract.md](health-contract.md) 的平台判据，并有检查结果；平铺与 Envelope 均可，禁止把合法 ok:true + data.db:true 误判为错误包装；
-- §9 自有认证面是否与 `/svc` 隔离。
+- §9 自有认证面是否与主 `/svc/<key>` 隔离；经 `/svc/<key>.<name>` 或 `grpc` 公开的，是否对每个请求验证自己的令牌。

@@ -23,7 +23,7 @@
 - 部署/运维：`requiredEnvNotes`（`{ 键名: 说明 }`，给 `requiredEnv` 里需要解释的键写一句给审批人看的话，≤200 字；纯展示、自动档）、`requiredEnv`（部署所需 env 的**键名**清单，值永远由平台配；元素可写 `{ key, renamedFrom }` 表达改名，或加 `generate` 声明独立密钥规格，见 §3.1。键名、改名或生成规格一变提案转入「发布审核」，且**批准前门户会核对实际来源，缺键拒绝生效**（`REQUIRED_ENV_MISSING`，提案留 pending））、`deployDescriptor`（`image` 归自动档、`hostPort` 归平台不算变更，**其余一切属治理档**）、`deployRequirements`（后端要跑在**什么样的机器**上：`{region?, size?, gpu?, network?}`，只写**名字与档位**，网段/IP/URL 提交即拒；批准时按目标环境**当时**的资源池逐维匹配，不满足则拒绝生效、提案留待审，通过则把首次落点固定住；需要 `deployDescriptor`）、`requiredServices`（具名服务按 `(kind, name)` 核对本环境登记）。只需一个 PostgreSQL 库时，在 `requiredEnv` 声明 `<PREFIX>_DATABASE_URL`，不点名品牌实例；审批选档案和旧清单迁移见[交付与环境供给](external-delivery.md#postgresql实例由平台分配)。
 
 ⚠️ **`deployDescriptor.hostPort`（宿主机发布口）不归 App 定**：它是部署环境相关的事实——同一份 manifest 会发到一盒与好几套生产门户，各自端口地貌不同，而 App 团队看不见目标机器上谁占了什么。规则三句话：**首次注册**当建议值采纳（撞了自动退让到平台端口池 20000–20999，**不会因此拒掉注册**）；**listing 已存在则一律忽略**（那个口是在跑的容器发布出来的口，网关按部署记录路由到它）；发布响应的 `warnings` 会说明实际是哪个口。App 只管 `port`（容器内监听口，约定 8080）。
-**例外**：`extraPorts[].host` **不参与退让**，撞了硬拒——那些是对外契约口（worker 节点连的就是那个数字），静默挪走等于把它们全断掉，且门户侧一条都测不到。
+**例外**：`extraPorts[].host` **不参与退让**，撞了硬拒——那些是对外契约口（worker 节点连的就是那个数字），静默挪走等于把它们全断掉，且门户侧一条都测不到。`httpPorts[].hostPort` 与主口一样归平台，但清单值从不采纳，规则见[主容器的第二个 HTTP 口](integration-contract.md#13-主容器的第二个-http-口)；`grpc.hostPort` 同理，见[公开 gRPC 服务](integration-contract.md#14-公开-grpc-服务)。
 - dev 专用明文：`serviceAccount{clientId,secret}`（`clientId` 约定 `<key>-server`，且**必须是自己的** —— 服务账号身份归平台，声明已归属另一 App 的 clientId 会进人工审、批准也会在生效时被写入闸拒绝）、`exchangeInitiatorSecret`（本应用作为交换发起方时的 App Secret）
 
 **文案字段的形状**（写错的那一组**不会报错**，所以单列一张表）：
@@ -244,9 +244,30 @@ shasum -a 256 "$S"
 
 1. 按[组件契约](integration-contract.md#11-随-app-部署的组件)写清单，组件镜像为可拉取的完整引用，或按一盒仓库配置使用相对引用。本地镜像可以先用 `docker tag` 打到该引用。
 2. 在一盒目录的 `app-env/<key>.<name>.env` 填每个组件自己的值。可在首次 `add` 前建文件，或在自动生成的注释模板里填写后重跑。使用单行 `KEY=value`；按字面读取，`$` 和引号不用转义，裸 `KEY` 拒绝。没有 `env` 键的组件也会生成只含注释的值文件，无需填写。不把组件值写入共享 `compose.env`，不提交值文件。生产的组件环境文件由运维放在部署控制器主机 `/etc/xgent/` 下并在审批时指定，与一盒的 `app-env/` 无关。
-3. 在已启动的一盒执行 `"$S" add <key> --manifest app.manifest.json`。主服务、组件、专属网络与具名卷进入 `generated/<key>.yml`，后续 `dc ps/logs/down` 可见；组件服务名为 `<key>.<name>`，如 `"$S" dc logs <key>.livekit`。带 `http` 的组件首次加入后直接从 `/svc/<key>.<name>/…` 验证，无需再 `up` 全栈。一盒不匹配 `deployRequirements`。
+3. 在已启动的一盒执行 `"$S" add <key> --manifest app.manifest.json`。主服务、组件、专属网络与具名卷进入 `generated/<key>.yml`，后续 `dc ps/logs/down` 可见；组件服务名为 `<key>.<name>`，如 `"$S" dc logs <key>.livekit`。带 `http` 的组件首次加入后直接从 `/svc/<key>.<name>/…` 验证，带 `grpc` 的按[一盒里的 gRPC](#一盒里的-grpc) 验证，无需再 `up` 全栈。一盒不匹配 `deployRequirements`。
 
-重跑 `add` 时主镜像按 `--image` → 清单 `deployDescriptor.image` → 上次保存的 `<PREFIX>_IMAGE` 取值。只更新清单里的主镜像即可换主，不重建组件；改组件定义时先更新组件，成功后更新主服务。缺镜像等组件启动故障不会替换旧主容器；组件的 `/svc/<key>.<name>` 路由只在组件成功启动后才切到新端口或新增，失败时仍指向原来在跑的组件。撤组件不删卷，撤掉最后一个 HTTP 组件后代理退出该 App 的网络。以上网络用于 App 内按名字互访：组件只接 `app-<key>` 网络，组件名在其中解析为本 App 的组件（如 `redis` 是你的 Redis 组件，不是一盒的平台 Redis）。**不承诺一盒中组件与平台服务隔离**：组件仍可经宿主发布口连到一盒的平台服务。媒体组件的 `rtc.node_ip` 等候选地址填测试客户端能到达的一盒宿主地址：Mac 上本机客户端用局域网 IP；客户端在另一个容器里时用 `host.docker.internal` 的 IPv4，容器内连不到宿主局域网 IP 上的发布口。
+重跑 `add` 时主镜像按 `--image` → 清单 `deployDescriptor.image` → 上次保存的 `<PREFIX>_IMAGE` 取值。只更新清单里的主镜像即可换主，不重建组件；改组件定义时先更新组件，成功后更新主服务。缺镜像等组件启动故障不会替换旧主容器；组件的 `/svc/<key>.<name>` 与主容器、组件的 gRPC 路由只在容器成功启动后才切到新端口或新增，失败时仍指向原来在跑的组件。撤组件不删卷，撤掉最后一个带 `http` 或 `grpc` 的组件后代理退出该 App 的网络。以上网络用于 App 内按名字互访：组件只接 `app-<key>` 网络，组件名在其中解析为本 App 的组件（如 `redis` 是你的 Redis 组件，不是一盒的平台 Redis）。**不承诺一盒中组件与平台服务隔离**：组件仍可经宿主发布口连到一盒的平台服务。媒体组件的 `rtc.node_ip` 等候选地址填测试客户端能到达的一盒宿主地址：Mac 上本机客户端用局域网 IP；客户端在另一个容器里时用 `host.docker.internal` 的 IPv4，容器内连不到宿主局域网 IP 上的发布口。
+
+#### 一盒里的 gRPC
+
+客户端地址是 `compose.env` 的 `PORTAL_BASE_URL`，明文 HTTP/2，端口就是一盒的 `HTTP_PORT`，例如 `http://localhost:8080`：
+
+```bash
+grpcurl -plaintext -import-path proto -proto sample.proto localhost:<HTTP_PORT> sample.v1.NodeService/<方法>
+# 不带令牌应得到 App 自己的 Unauthenticated；Unimplemented 说明清单没有这个服务，或一盒镜像较旧
+```
+
+- 发布器转发到容器别名：主容器 `<key>-server:<grpc.port>`，组件 `<key>.<name>:<grpc.port>`。后端要以容器跑；`XGENT_ONEBOX_SVC_UPSTREAMS` 不作用于 gRPC，跑在宿主上的进程只能直连调试。
+- 用 `add` 启动时，主容器从 `compose.env` 取得 `PORTAL_BASE_URL`，不需要再做别的。
+- 走提案审批时，一盒只登记清单、不拉起容器。批准后路由就会出现，容器起来之前客户端得到 `Unavailable`。自己起容器，网络名是 `<COMPOSE_PROJECT_NAME>_default`，`PORTAL_BASE_URL` 与 `compose.env` 里的完全一致：
+
+```bash
+docker run -d --name <key>-server --network xgent-onebox_default --network-alias <key>-server \
+  -e PORTAL_BASE_URL=http://localhost:<HTTP_PORT> <镜像>
+# 组件同理，别名用 <key>.<name>
+```
+
+- 同一个 key 不要既走提案审批又用 `add`：`add` 会用开发登记覆盖审批结果。
 
 ### 4.2 起栈之前：躲开本机已占的端口与项目名
 
@@ -308,6 +329,17 @@ shasum -a 256 "$S"
 等值，否则门户自省回 `SECRET_INVALID`，files 回 503。
 
 叠加自己的 compose 层、后端跑在宿主上保留热重载（`XGENT_ONEBOX_SVC_UPSTREAMS`）见 `portal-dev-setup` §2.2 与 §5。
+
+**主容器的第二个 HTTP 口。** 后端以容器跑时不用额外配置，注册或批准后发布器按 `<key>-server:<httpPorts[].port>` 出 `/svc/<key>.<name>`。后端跑在宿主上时，主口与每个具名口各声明一对地址，再重建发布器：
+
+```bash
+grep '^XGENT_ONEBOX_SVC_UPSTREAMS=' portal-onebox/compose.env | tail -1   # 已有其他 App 时，把它们抄进下面这一行
+echo 'XGENT_ONEBOX_SVC_UPSTREAMS=<key>=http://host.docker.internal:<主服务宿主监听口>,<key>.<name>=http://host.docker.internal:<第二个面宿主监听口>' >> portal-onebox/compose.env
+"$S" dc up -d gateway-publisher
+curl -i <门户地址>/svc/<key>.<name>/<路径>   # 不带令牌应得到 App 自己的 401
+```
+
+这里填进程在宿主上实际监听的口，可以与清单里的容器口不同（例如 8080 已被门户占用时）。`XGENT_ONEBOX_SVC_UPSTREAMS` 只认最后一行。声明只对清单里已有的名字生效，没有声明的名字返回 404。
 
 ### 4.4 Kafka 接入
 

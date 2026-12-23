@@ -26,7 +26,7 @@ HTTP 非 200 只留传输/认证/路由层：400 参数结构错、401 TDT 缺�
 | `POST /notifications` | `notification.send`（发给他人需 `notification.send.others`） | 自由文本通知，见 §4 |
 | `PUT /dashboard/widgets/:key/data` | `widget.write` | 推送 Widget 数据（须先声明，见 §3） |
 | `DELETE /dashboard/widgets/:key/data` | `widget.write` | 清除 Widget 数据 |
-| `POST /audit` | `audit.write` | 关键操作写平台统一审计（不自建审计），服务态也可调，见 §7 |
+| `POST /audit` | `audit.write` | 关键操作写平台统一审计（不自建审计页，受限读者的记录除外），服务态也可调，见 §7 |
 | `GET/PUT /settings/me` | `settings.read/write` | 当前用户偏好 |
 | `GET /content-types`、`/content/:type` CRUD | `content.read/write` | 内容服务，见 §6 |
 | `/scheduler/tasks` CRUD | `scheduler.read/write` | 用户的计划任务，见 §5 |
@@ -108,6 +108,8 @@ HTTP 非 200 只留传输/认证/路由层：400 参数结构错、401 TDT 缺�
 
 两条入口的 `link` 规则相同：只允许站内路径，`?`/`#` 之前的部分以 `/app/`、`/console/`、`/admin/` 开头，或是 `/inbox`、`/settings`、`/dashboard` 本身及其子路径；带协议、以 `//` 开头、含反斜杠或控制字符一律 `VALIDATION_FAILED`。
 
+门户 Web 默认对已有和新到的安全 `link` 生效，无需额外声明。点击铃铛或收件箱列表中的通知主体，直接打开原地址并将该条未读通知标为已读。例如 `/app/my-app?r=%2Fitems%3Fid%3D42%23notes` 将 `/items?id=42#notes` 交给目标应用。取消离开不标读；标读失败可在收件箱重试。打开不代表同意或批准，目标应用仍须鉴权。列表可单独查看详情和操作；无链接时铃铛进入收件箱，列表打开详情。
+
 ## 5. 计划任务（Scheduler）
 
 **用户态 `/scheduler/tasks`**（`sdk.scheduler.*`）：
@@ -147,6 +149,17 @@ HTTP 非 200 只留传输/认证/路由层：400 参数结构错、401 TDT 缺�
 - `event` 必填；超长截断：`event` 120、`object` 200、`detail` 1000、`idempotencyKey` 200 字符。`result` 只认 `"failure"`，其余记为成功。
 - 带 `idempotencyKey` 时按 (租户, key) 去重：重投不产生第二条，仍回 `{ recorded: true }`。App 用本地 outbox 重投审计时带上它。
 - best-effort，失败不阻断业务本身。
+
+### 受限读者的访问与活动记录
+
+平台审计页只有租户管理员能打开，且原样返回 `detail` / `diff`。只该让某个资源的管理者、成员或持有专门权限的人看的记录（例如谁查看了某条目、某资源的变更经过），放不进平台审计，可以在应用内保存和展示，不算自建审计页。同时满足以下各条即可，不必逐个向门户确认：
+
+- **读者按资源授予或专门权限判定**：后端每次读取都按当时的授予校验；租户管理员没有该授予时也不能读。读者本来就是租户管理员的，用平台审计，不自建。
+- **治理操作仍写平台审计**：资源的创建、删除、授予与授权变更、配置和密钥变更照常 `POST /audit`，应用内记录可以同时展示，但不能代替。
+- **受限内容不进平台审计**：访问记录、只限特定读者的名称与原值，不写入 `event` / `object` / `detail` / `diff`。
+- **不含明文秘密**，页面叫「活动记录」「使用记录」等，不叫「审计」。
+
+不满足任一条的，先用 CR 向门户确认。
 
 ## 8. 常见错误码（前端只认 code 不认文案）
 

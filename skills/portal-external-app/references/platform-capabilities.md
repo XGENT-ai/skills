@@ -88,7 +88,7 @@ bucket 与凭据优先于托管池；存储位置由 Files 解析，调用 App �
 
 ### 已经立过的红线（同一条道理，都是「平台有、别自建」）
 
-- **审计**：不自建审计表/页，推 `POST /api/v1/audit`，租户在「设置 › 审计」一处看全。
+- **审计**：不自建审计表/页，推 `POST /api/v1/audit`，租户在「设置 › 审计」一处看全。例外见[受限读者的访问与活动记录](open-api-and-extensions.md#受限读者的访问与活动记录)。
 - **通讯录**：不做「同步通讯录」到自己库，按需用选人组件挑。
 - **配额/套餐**：见下一节。**计费**：平台级 Credit 服务，同样不自建。
 - **租户级配置**：micro/service 均可用 `adminPages.tenant` 或 `tenantConfig` 声明 schema，micro 还可嵌入自定义页；都在租户 › 应用管理 › 配置，不再按 App 手写 AppForm Section。

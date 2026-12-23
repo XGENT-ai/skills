@@ -43,7 +43,7 @@ acl/manifests.ts + LISTING_DEFS ─seed─► marketplace_listings ─install─
 - **列表服务端分页**：复用 `Page<T>` 契约与现有 helpers（所有 admin/console 列表页同款）。
 - **字典表**（租户级可维护枚举/分类）：排序列固定 `sort integer NOT NULL DEFAULT 0`，查询 `orderBy(asc(sort), asc(name))`，创建 `sort: body.sort ?? 0`、更新 `if (body.sort !== undefined)`。**例外**：树/兄弟次序（章节树、子母题）保留 `seq`，语义是序号不是字典排序。
 - **迁移手写**：`drizzle-kit generate` 在本仓已知损坏——迁移 SQL 手写进 server 的 migrations 目录。
-- **审计**：不自建审计表/页，`POST /api/v1/audit`（scope `audit.write`，用当次用户 TDT），best-effort 不阻断业务。
+- **审计**：不自建审计表/页，`POST /api/v1/audit`（scope `audit.write`，用当次用户 TDT），best-effort 不阻断业务。例外见[受限读者的访问与活动记录](open-api-and-extensions.md#受限读者的访问与活动记录)。
 - **不做「同步通讯录」**：成员一律 `@xgent/portal-ui` 的 `UserPicker` curated 按需挑选。
 
 ## 4. 用量上报（如需计量/计费）

@@ -9,6 +9,8 @@
 | 匿名 SPA、分享页面 | `/apps/<listingKey>/…` | 匿名页不先强制 SDK 登录；读取的数据仍需业务授权 |
 | 后端直接返回 HTML、公开回调 | `/svc/<listingKey>/…` | 平台去掉服务前缀；App 自己区分匿名与受保护路由，公开服务应常驻 |
 | 随 App 部署的组件 API / WebSocket | `/svc/<key>.<component>/…` | 组件声明 `http.port`，主 App 与组件上游均可路由；组件自己验证令牌 |
+| 主服务的第二个 HTTP 口 | `/svc/<key>.<name>/…` | 主容器声明 `httpPorts`；App 自己验证令牌，见[主容器的第二个 HTTP 口](integration-contract.md#13-主容器的第二个-http-口) |
+| 外部客户端的 gRPC 服务 | 门户公开源，按服务名分流 | 主容器或组件声明 `grpc`；App 自己验证令牌，见[公开 gRPC 服务](integration-contract.md#14-公开-grpc-服务) |
 | 租户站点、独立域名 | `publicEntrypoints` + Sites 服务 | 入口声明、服务特权、平台站点配置、租户权益及路由就绪 |
 | MCP/OAuth 标准元数据发现 | `oauthDiscovery` → 门户 origin 的精确 `/.well-known/…/svc/<key>` | 已部署发现能力的门户、获批声明及匿名后端元数据；见 [OAuth 发现](oauth-discovery.md) |
 

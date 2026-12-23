@@ -51,6 +51,7 @@
 | `components[].name`, `volumes[].name` | 各自唯一，小写字母开头，1–31 位小写字母、数字或连字符，不能叫 `server`。最多 6 个组件、4 个卷。 |
 | `mounts` | 主容器和组件均可声明 `{ volume, target, readOnly? }`；引用本描述的卷，目标是容器内绝对路径，不含逗号和控制字符，同一容器内不重复。 |
 | `args`, `resources` | `args` 追加到镜像入口，最多 32 项，每项最多 1024 字符，不含控制字符。`resources.cpu` 是大于 0 的核数字符串，整数和小数各最多两位；`memMi` 是 64–262144 整数 MiB。 |
+| `grpc` | 组件的公开 gRPC 服务，规则与主容器相同，可以与 `http` 并存，也可以只声明它。见[公开 gRPC 服务](#14-公开-grpc-服务)。 |
 | `ports`, `http` | `ports` 由 App 固定，宿主与容器口等值；与主 `extraPorts` 全体宿主口不重复，不用平台保留口或 80/443。缺省 `tcp`、绑定 `127.0.0.1`；主 `extraPorts` 与组件 `ports` 同形，也可写 `"protocol": "udp"`。`http.port` 只声明独立于同组件固定口的容器监听口，`http.hostPort` 归平台，清单值会被忽略。见[组件 HTTP、WebSocket 与媒体口](public-entrypoints.md#组件-httpwebsocket-与媒体口)。 |
 | `env`, `envFile` | 清单的组件 `env` 列出组件需要的全部键，值一律 `""`。每个声明键在批准前须有来源：平台在审批抽屉按组件填的非密钥单行值，或该组件受管环境文件（部署控制器主机 `/etc/xgent/` 下，审批时按组件指定）里的同名键；缺任一键不能批准。含密钥的键只放环境文件，抽屉里留空。组件清单不能带 `envFile`。文件用单行 `KEY=value`，按字面读取，不支持裸 `KEY`；同一键不能既在抽屉填值又写在文件里，否则部署在准备阶段失败。 |
 
@@ -67,9 +68,106 @@
 - **不承诺上述接流时点**：PM2 首次发布要等有运行证据才能发布路由；换容器名或改变上游地址另走部署路径；共享单元可让多个 key 共用一个容器，也可能直接复用容器而不重启；Compose 驱动不适用上述换版约定。
 - **WebSocket**：`/svc/<key>` 透传 WebSocket Upgrade。每次实际网关 reload 都会以关闭码 `1001` 断开在途 WebSocket。网关按整体配置发布，产生新代次时会重载；其他 App 或站点变更也可能触发，不能按本 App 每次发版推断。客户端把 `1001` 和异常断开当作常规事件，退避重连并重新鉴权。
 
+### 1.3 主容器的第二个 HTTP 口
+
+主服务除 `port` 外还要公开另一个 HTTP 面（例如给自有节点、客户端用自己的令牌访问的 API）时，声明 `httpPorts`。平台把它发布为 `<门户公开源>/svc/<listingKey>.<name>`，不需要申请域名或证书。独立容器的 HTTP 面仍用[组件](#11-随-app-部署的组件)的 `http.port`。
+
+```json
+{
+  "deployDescriptor": {
+    "image": "sample-app:1.2.0",
+    "port": 8080,
+    "healthPath": "/health",
+    "migrateArgs": ["migrate"],
+    "alwaysOn": true,
+    "httpPorts": [{ "name": "host", "port": 8090 }]
+  }
+}
+```
+
+`deployDescriptor` 是整份描述，不是局部更新：在原有描述上增加 `httpPorts`，`image`、`migrateArgs` 等字段照旧保留，缺 `image` 会在提交时被拒。
+
+| 字段 | 规则 |
+| --- | --- |
+| `name` | 路径里的名字。小写字母开头，1–31 位小写字母、数字或连字符，不能叫 `server`，不与其他 `httpPorts` 或 `components` 重名 |
+| `port` | 容器内监听口。不等于主口（缺省 8080），不等于任一 `extraPorts[].container`，彼此不重复；监听 `0.0.0.0` |
+| `hostPort` | 归平台分配，清单不写；写了会被忽略并在发布响应的 `warnings` 说明 |
+
+最多 4 条，非空时要求 `alwaysOn: true`。门户与一盒须是支持 `httpPorts` 的版本：较早的版本照收清单但不出这条路径，访问一直是 404，升级后重新发布一版才会分配端口。与其他应用共用一个后端容器的套件成员不能声明，提交后批准会被拒并点名成员。
+
+- **认证归 App。** 门户不检查这条路径上的令牌，任何人都能连到它：App 必须对每个请求验证自己的令牌，未认证返回自己的 401。不要把主口上依赖门户令牌的接口搬过来而不加认证。
+- **请求如何到达。** 前缀 `/svc/<listingKey>.<name>` 会被去掉，其余路径与查询参数原样到达，`Authorization` 保留。门户 Cookie 不转发，响应的 `Set-Cookie` 不返回；响应带沙箱 CSP，不能当同源页面入口。
+- **长请求与大文件。** 普通 HTTP 长轮询和流式上传可以跨越网关重载；WebSocket 仍按 §1.2 以 `1001` 断开并重连。
+- **空档怎么处理。** 换版没有新旧重叠，期间返回 502；应用停止、下架或名字未声明时返回 404。两者响应体都为空。客户端把它们当作暂时不可达退避重试，不要当成令牌失效。
+- **审批。** 新增、改名、改容器口或移除都进「发布审核」，说明会列出公开路径；重复提交同一声明不会产生变更。
+- **换名要分清先后。** 新名字会得到新的宿主口。被撤下的口不能在同一次变更里交给 `extraPorts` 或组件固定口，先发布撤下，确认旧路径已返回 404，再复用。
+
+**从 `extraPorts` 迁移。** 原来用 `extraPorts` 把 HTTP 口直接开在主机上的，删掉那一条，改成同一容器口的 `httpPorts`，再把客户端基址换成 `https://<门户>/svc/<listingKey>.<name>`。原主机端口随该版本部署撤除，需要平滑切换时先让客户端能配置基址。gRPC 用[公开 gRPC 服务](#14-公开-grpc-服务)；其他非 HTTP 协议仍用 `extraPorts`。
+
+### 1.4 公开 gRPC 服务
+
+外部客户端要用 gRPC 连你的 App（例如自有节点、运行主机）时，在主容器或组件上声明 `grpc`：一个容器口，加上这个口公开的服务全名。客户端直接用门户公开源作地址，不需要申请域名、证书或主机端口。
+
+```json
+{
+  "deployDescriptor": {
+    "image": "sample-app:1.2.0",
+    "port": 8080,
+    "alwaysOn": true,
+    "grpc": { "port": 50051, "services": ["sample.v1.NodeService"] },
+    "components": [{
+      "name": "relay",
+      "image": "sample-app:1.2.0",
+      "args": ["relay"],
+      "grpc": { "port": 50061, "services": ["sample.v1.RelayService"] }
+    }]
+  }
+}
+```
+
+`deployDescriptor` 是整份描述：在原有描述上增加 `grpc`，其他字段照旧保留。
+
+| 字段 | 规则 |
+| --- | --- |
+| `port` | 容器内监听口，明文 HTTP/2（h2c），监听 `0.0.0.0`。不等于同容器的主口、`httpPorts[].port` 或组件 `http.port`。每个容器最多一个 gRPC 口，一个口可以承载多个服务 |
+| `services` | 1–8 个服务全名（`包名.服务名`，与 `.proto` 一致），每个最长 200 字符，必须带包名，不能以 `grpc.` 开头（反射与健康服务不能公开） |
+| `hostPort` | 归平台分配，清单不写；写了会被忽略并在发布响应的 `warnings` 说明 |
+
+要求 `alwaysOn: true`。与其他应用共用一个后端容器的套件成员不能声明。门户与一盒须是支持 `grpc` 的版本：较早的版本不认识该字段，也不会出路由。
+
+- **服务名全平台唯一。** 网关按服务名找到 App，所以包名要带上自己产品的名字，不要用 `api.v1` 这类通用包名。已被别的 App 占用时提交即拒，并点名占用者；两个待审提案声明同一个服务时，后批准的那个被拒，提案保持待审。
+- **只有列出的服务可达。** 同一端口上没列出的服务返回 `Unimplemented`，内部服务与公开服务可以共用一个口。
+- **认证归 App。** 门户不检查令牌，任何人都能连到这些服务。App 必须对每个调用验证自己的令牌，未认证返回 `Unauthenticated`。门户 Cookie 不转发，响应的 `Set-Cookie` 不返回；其他元数据（含 `authorization`）与 trailer 原样透传。
+- **长流。** 支持一元、客户端流、服务端流与双向流，不缓冲，没有请求体大小上限，静默的流不会被网关切断。网关重载不影响进行中的流。中间网络仍可能回收空闲连接，客户端应开启 HTTP/2 keepalive。
+- **换版。** 换版没有新旧重叠：进行中的流会断，期间新调用得到 `Unavailable`。客户端退避重连，并能续上未完成的工作。
+- **`Unimplemented` 也可能是暂时的。** 应用停止、下架、换了容器口但新版还没部署成功时，都会得到 `Unimplemented`。已知该服务存在的客户端应降频重试，不要当成永久错误退出。由网关返回时，HTTP 状态是 404 且没有 `grpc-status`（`grpcurl` 显示 `unexpected HTTP status code … 404`）；由 App 返回时是 HTTP 200 加 `grpc-status: 12`，说明服务已连到但没有这个方法。
+- **审批。** 新增、改口、增减服务都进「发布审核」，说明会列出每个服务和所在容器；调整书写顺序不产生变更。只改服务名不重启容器。
+- **与租户安装无关。** 路由随清单获批和后端部署生效，不要求租户先安装；按租户限制访问由 App 用自己的令牌判断。
+- **不支持 gRPC-Web。** 浏览器页面用 `/svc` 上的 HTTP 接口。
+
+**地址从哪来。** 就是主容器里的 `PORTAL_BASE_URL`：`https://` 用 TLS，缺省端口 443；一盒是 `http://` 明文，带实际端口。在 `requiredEnv` 里声明这个键，平台没有配置公开源时会在批准前拦下。不要另设一个地址配置项；把它展示给用户或写进节点配置即可。客户端库只收 `host:port` 时这样解析：
+
+```js
+const url = new URL(process.env.PORTAL_BASE_URL);
+const tls = url.protocol === "https:";
+const target = `${url.hostname}:${url.port || (tls ? 443 : 80)}`;
+```
+
+- 平台注入时，门户公开源变化会自动换版并带上新值。`deployDescriptor.env` 或 `envFile` 里手填了同名键时以手填值为准，公开源变化不会更新它，由填写者自己改。
+- 只有主容器会注入。组件要用这个地址，在组件 `env` 里声明键并由平台填值，同样由填写者更新。
+- 只有门户公开源这一个主机名可用，租户自定义域、公开站点域名和 CDN 入口域名都不行。
+
+**从固定口迁移。** 原来用 `extraPorts` 或组件 `ports` 把 gRPC 口开在主机上的：
+
+1. 先看固定口怎么绑定。声明 `grpc` 后，指向同一容器口的 TCP 固定口只能绑 `127.0.0.1`（缺省值），否则提交被拒。
+   - 原来绑 `0.0.0.0`、客户端直连主机端口：新版本一部署旧地址就断，新旧不能并行。先让客户端能改地址，再安排切换窗口。
+   - 原来绑回环、由部署主机上的其他反向代理转发：旧入口继续可用，可以逐台切换。
+2. 在原有描述上加 `grpc`，发布并确认新地址可用。第二种情况下保留固定口。
+3. 客户端全部改用门户公开源后，再发一版删掉固定口。
+
 ## 2. 交付物（外部团队 → 平台）
 
-1. **后端镜像**：容器内监听 **8080**（可由 env 覆盖，编排统一注 8080）；服务名/网络别名 **`<listingKey>-server`**（容器形态的网关声明地址 `<listingKey>-server:<deployDescriptor.port>` 按此 DNS 命中）；多架构 **amd64 + arm64**（生产集群 amd64）；**不烘焙 `.env`/密钥**。⚠️ 只需要认这一个**容器口**；发布到宿主机的哪个口（`deployDescriptor.hostPort`）归平台按环境分配，别在镜像或 manifest 里把它当常量依赖（详见 registration-and-onebox.md）。
+1. **后端镜像**：容器内监听 **8080**（可由 env 覆盖，编排统一注 8080）；服务名/网络别名 **`<listingKey>-server`**（容器形态的网关声明地址 `<listingKey>-server:<deployDescriptor.port>` 按此 DNS 命中）；多架构 **amd64 + arm64**（生产集群 amd64）；**不烘焙 `.env`/密钥**。⚠️ 主服务只需要认这一个**容器口**（要公开第二个 HTTP 面或 gRPC 服务时另按 §1.3、§1.4 声明）；发布到宿主机的哪个口（`deployDescriptor.hostPort`）归平台按环境分配，别在镜像或 manifest 里把它当常量依赖（详见 registration-and-onebox.md）。
 2. **`app.manifest.json`**（见 registration-and-onebox.md）。
 3. **env 契约表**：逐个列镜像**实际读取**的变量名。⚠️ 镜像内部若用自有前缀（知识库读 `XGENT_PG_DSN`，门户契约别名 `KNOWLEDGE_DATABASE_URL`；且**不读裸 `PORT`**），必须写清映射，编排按镜像认的名字注入。
 4. **运维口径**（没有默认答案，必须显式声明）：
@@ -234,14 +332,14 @@ SDK 从自省开始计时，正缓存受真实 `exp` 截断，上限 55 秒（�
 ## 5. 响应信封与审计
 
 - **业务接口**响应统一 `{ ok, data | error }`，业务失败 HTTP 仍 200；4xx/5xx 只留传输/认证/路由层（401 缺/坏令牌、403 scope/权限、429 限流）。**`/health` 的形状与故障状态按 §4 实现；允许信封，也允许保留平铺响应，不应被中间件意外改成 `data.db:"ok"`。**
-- 审计：不自建审计页，关键操作用当次用户 TDT `POST {API_BASE_URL}/api/v1/audit`（需声明 `audit.write` scope），best-effort。
+- 审计：不自建审计页，关键操作用当次用户 TDT `POST {API_BASE_URL}/api/v1/audit`（需声明 `audit.write` scope），best-effort。只给特定资源的管理者或成员看的记录可放应用内，条件见[受限读者的访问与活动记录](open-api-and-extensions.md#受限读者的访问与活动记录)。
 
 ## 6. 自有认证面与 Portal 认证面的划界
 
 服务自带认证体系（API-Key、节点 Token、自有 admin 会话、gRPC 端口等）时：
 
 - 凡经 `/svc/<key>` 暴露给门户侧的 HTTP 面，一律 TDT 四道闸——不得让门户侧调用方复用你的自有认证。
-- 自有节点/外部客户端面保持原认证，不从主 App 的 `/svc/<key>` 暴露。声明了组件 `http.port` 的信令或 API 面用独立 `/svc/<key>.<component>`，由组件验证它自己的令牌；固定媒体口等非 HTTP 通路不经网关，需单独写进交付契约。
+- 自有节点/外部客户端面保持原认证，不从主 App 的 `/svc/<key>` 暴露。声明了组件 `http.port` 的信令或 API 面用独立 `/svc/<key>.<component>`，由组件验证它自己的令牌；主服务自己的第二个 HTTP 口用 [`httpPorts`](#13-主容器的第二个-http-口)；gRPC 面用 [`grpc`](#14-公开-grpc-服务)，同样由 App 自己认证；固定媒体口等其他通路不经网关，需单独写进交付契约。
 - 平台/其他 App 调你：有用户上下文走令牌交换、无用户上下文走服务账号 client_credentials（scope 落你的命名空间）——不是给平台发你体系内的 API-Key。吊销、审计、租户策略都收口在门户。
 - 若有 MCP/stdio 之类**免鉴权信任面**：只限本地可信进程，发货镜像不得暴露（知识库的 `--role mcp` 规则）。
 

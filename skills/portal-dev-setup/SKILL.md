@@ -605,6 +605,9 @@ curl -fsS <门户地址>/svc/<你的key>/health
 
 - 多个 App 用逗号分隔：`a=http://host.docker.internal:4960,b=http://host.docker.internal:4962`。地址要从**容器里**
   能访问，写 `host.docker.internal`，不写 `localhost`。只在一盒生效，生产没有这条来源。
+- 只认最后一行：共享一盒里已有别的 App 时，把它们一并写进新的一行，否则会冲掉。
+- 清单声明了 `deployDescriptor.httpPorts` 时，每个具名口另加一对 `<你的key>.<name>=http://host.docker.internal:<端口>`，
+  见 `portal-external-app` 的 `registration-and-onebox.md` §4.3「主容器的第二个 HTTP 口」。
 - 发布器数秒内出新一代路由，不需要也不能手工 reload 反代。`APP_IMAGE` 留空即可，`app-backend` 不起。
 - 它**优先于** `<key>-server` 别名（有部署运行证据时仍以运行证据为准）。改回容器版时删掉你那一对，再重建发布器，
   否则容器起来了流量还在发往宿主。

@@ -1545,11 +1545,11 @@ cmd_add() {
   # 才真的是同一把（这一条对镜像自带样例同样生效：它们自带的明文 dev secret 与容器 env
   # 里那把本来就不是同一把，只是没人验过自省）。临时文件用完即删。
   # 两把密钥走 stdin 的前两行，不走 `-e`：命令行参数同机 `ps` 可见。
-  # 一盒的组件路由直接按库里登记的组件 http 端口出：库里只能是已经跑起来的那份。新清单改动组件
-  # 路由时，这里先登记沿用当前组件 http 的清单，⑦ 组件就位后再登记完整清单；⑦ 失败则旧路由不动。
+  # 一盒的组件 HTTP 路由与 gRPC 路由直接按库里登记的端口出：库里只能是已经跑起来的那份。新清单改动
+  # 这些路由时，这里先登记沿用当前声明的清单，⑦ 容器就位后再登记完整清单；⑦ 失败则旧路由不动。
   dc up -d postgres >/dev/null 2>&1 || true
   local applied manifests reg_now reg_after=""
-  applied="$(dc exec -T postgres psql -U postgres -d "$(_eff POSTGRES_DB xgent-portal)" -tAc "SELECT deploy_descriptor->'components' FROM marketplace_listings WHERE listing_key = '$key'" | tr -d '\r\n')" \
+  applied="$(dc exec -T postgres psql -U postgres -d "$(_eff POSTGRES_DB xgent-portal)" -tAc "SELECT jsonb_build_object('port', deploy_descriptor->'port', 'hostPort', deploy_descriptor->'hostPort', 'grpc', deploy_descriptor->'grpc', 'components', deploy_descriptor->'components') FROM marketplace_listings WHERE listing_key = '$key'" | tr -d '\r\n')" \
     || die "读不到本地门户的清单表（postgres 还没就绪或还没 migrate）。"
   manifests="$(printf '%s\n%s\n%s\n%s' "$sec" "$asec" "$applied" "$mj" | dc run --rm --no-deps -T portal-api bun -e '
     let raw=""; for await (const c of Bun.stdin.stream()) raw += new TextDecoder().decode(c);
@@ -1560,18 +1560,59 @@ cmd_add() {
     // 空 = 这个 App 不是交换发起方；写进去反而会让 register-app 白跑一次 wire。
     if (appSecret) m.exchangeInitiatorSecret = appSecret;
     if (Bun.argv[2]) m.embedUrl = `/apps/${m.listingKey}/`;
-    const routes = (cs) => JSON.stringify((cs ?? []).filter((c) => c.http).map((c) => [c.name, c.http.port]).sort());
-    const current = new Map((appliedRaw ? JSON.parse(appliedRaw) : []).filter((c) => c.http).map((c) => [c.name, c.http.port]));
-    // 新清单可能把旧 HTTP 口改作同组件的固定口；暂存版只为保留旧路由，不登记该固定口（容器仍按完整清单生成）。
-    const components = m.deployDescriptor.components?.map(({ http, ...c }) => {
-      if (!current.has(c.name)) return c;
-      const port = current.get(c.name);
-      return { ...c, ...(c.ports ? { ports: c.ports.filter((p) => p.container !== port) } : {}), http: { port } };
+    const d = m.deployDescriptor;
+    const face = (g) => g && { port: g.port, services: [...g.services].sort() };
+    const routes = (x) => JSON.stringify([face(x.grpc) ?? null, (x.components ?? []).filter((c) => c.http || c.grpc).map((c) => [c.name, c.http?.port ?? null, face(c.grpc) ?? null]).sort()]);
+    const applied = appliedRaw ? JSON.parse(appliedRaw) : {};
+    const current = new Map((applied.components ?? []).map((c) => [c.name, c]));
+    // 本次撤掉的组件在 ⑦ 才移除，它的公开路由和宿主口在那之前仍归它；交给其他容器的固定口随完整清单登记。
+    const names = new Set((d.components ?? []).map((c) => c.name));
+    const removed = [...current.values()].filter((c) => (c.http || c.grpc) && !names.has(c.name));
+    const leaving = removed.map((c) => ({ name: c.name, image: c.image, ...(c.ports ? { ports: c.ports } : {}), ...(c.http ? { http: { port: c.http.port } } : {}), ...(c.grpc ? { grpc: face(c.grpc) } : {}) }));
+    const occupied = new Set(removed.flatMap((c) => [c.http?.hostPort, ...(c.ports ?? []).map((p) => p.host)]));
+    // 新清单可能把旧端口改作同一容器的别的用途；暂存版只为保留旧路由，不登记与它相撞的端口（容器仍按完整清单生成）。
+    const kept = (d.components ?? []).map(({ http, grpc, ...c }) => {
+      const old = current.get(c.name);
+      const held = [old?.http?.port, old?.grpc?.port];
+      return { ...c, ...(c.ports ? { ports: c.ports.filter((p) => !held.includes(p.container) && !occupied.has(p.host)) } : {}), ...(old?.http ? { http: { port: old.http.port } } : {}), ...(old?.grpc ? { grpc: face(old.grpc) } : {}) };
     });
-    const first = components && routes(components) !== routes(m.deployDescriptor.components) ? { ...m, deployDescriptor: { ...m.deployDescriptor, components } } : null;
-    console.log(JSON.stringify(first ?? m));
-    console.log(first ? JSON.stringify(m) : "");
-  ' "$ref" "$dist")" || die "注入 dev 密钥失败。"
+    // 组件数有上限：先放还有旧路由的，放不下的新组件随完整清单登记。
+    const routed = (c) => Boolean(c.http || c.grpc);
+    const components = [...kept.filter(routed), ...leaving, ...kept.filter((c) => !routed(c))].slice(0, 6);
+    const { grpc: _grpc, ...staged } = d;
+    // 平台已定过主口时清单里的建议值会被忽略；留着它，与待撤组件的固定口同号就过不了校验。
+    if (applied.hostPort) delete staged.hostPort;
+    if (d.components || leaving.length) staged.components = components;
+    if (applied.grpc) {
+      const held = applied.grpc.port;
+      staged.grpc = face(applied.grpc);
+      if ((d.port ?? 8080) === held) staged.port = applied.port ?? 8080;
+      if (d.httpPorts) staged.httpPorts = d.httpPorts.filter((p) => p.port !== held && p.port !== staged.port);
+      if (d.extraPorts) staged.extraPorts = d.extraPorts.filter((p) => p.container !== held);
+    }
+    if (staged.extraPorts) staged.extraPorts = staged.extraPorts.filter((p) => !occupied.has(p.host));
+    if (staged.httpPorts && leaving.length) staged.httpPorts = staged.httpPorts.filter((p) => !leaving.some((c) => c.name === p.name));
+    if (staged.grpc || leaving.length) staged.alwaysOn = true;
+    const first = routes(staged) !== routes(d) ? { ...m, deployDescriptor: staged } : null;
+    // 完整清单要到容器启动后才登记，它的错误得在这里先报出来；暂存版不含新路由和推迟登记的部分，查不出这些错误。
+    // 端口与服务名是否被其他应用占用也在这里查，不落库；真正登记时仍会在锁内再裁决一次。
+    if (first) {
+      const src = "/app/apps/api/src";
+      const { parseManifest } = await import(`${src}/modules/market/manifest.ts`);
+      const { resolveHostPorts } = await import(`${src}/modules/deploy/descriptor.ts`);
+      const { db } = await import(`${src}/db/client.ts`);
+      try {
+        parseManifest(structuredClone(m), { mode: "dev" });
+        await db.transaction(async (tx) => {
+          const saved = (await tx.query.marketplaceListings.findFirst({ where: (l, { eq }) => eq(l.listingKey, m.listingKey) }))?.deployDescriptor;
+          // 与登记一致：平台已定过主口时，清单里的 hostPort 不参与。
+          await resolveHostPorts(tx, m.listingKey, { ...d, hostPort: saved?.hostPort ?? d.hostPort }, saved);
+        });
+      } catch (e) { console.error(e.message); process.exit(1); }
+    }
+    await Bun.write(Bun.stdout, `${JSON.stringify(first ?? m)}\n${first ? JSON.stringify(m) : ""}\n`);
+    process.exit(0);
+  ' "$ref" "$dist")" || die "清单未通过校验 —— 看上面的报错；未改动登记，也未启动容器。"
   local nl=$'\n'
   reg_now="${manifests%%"$nl"*}"
   [[ "$manifests" != *"$nl"* ]] || reg_after="${manifests#*"$nl"}"
@@ -1653,7 +1694,7 @@ cmd_add() {
       ...(d.mounts?.length ? { volumes: mount(d.mounts) } : {}), ...limits(d.resources),
       ...(withComponents ? { labels: { "xgent.io/components-digest": createHash("sha256").update(JSON.stringify(services)).digest("hex") } } : {}),
     };
-    const proxy = d.components?.some((c) => c.http) ? { "reverse-proxy": { networks: { default: {}, [componentNet]: {} } } } : {};
+    const proxy = d.components?.some((c) => c.http || c.grpc) ? { "reverse-proxy": { networks: { default: {}, [componentNet]: {} } } } : {};
     console.log(JSON.stringify({ services: { [`${key}-server`]: main, ...services, ...proxy },
       ...(withComponents ? { networks: { [componentNet]: {} } } : {}),
       ...(d.volumes?.length ? { volumes: Object.fromEntries(d.volumes.map(({name}) => [volume(name), { name: volume(name) }])) } : {}),
@@ -1734,8 +1775,8 @@ cmd_add() {
     || { rm -f "$staged"; die "${key} 的服务未能启动。"; }
   mv "$staged" "$out"
   if [ -n "$reg_after" ]; then
-    info "⑦b 组件已就位，登记新的组件路由"
-    _register_manifest "$key" "$reg_after" || die "组件已启动，但组件路由仍是旧声明 —— 看上面的报错后重跑 ${0} add ${key}。"
+    info "⑦b 容器已就位，登记新的组件与 gRPC 路由"
+    _register_manifest "$key" "$reg_after" || die "容器已启动，但组件与 gRPC 路由仍是旧声明 —— 看上面的报错后重跑 ${0} add ${key}。"
     _gateway_publish_note
   fi
   if ! _has_catalog "$key"; then

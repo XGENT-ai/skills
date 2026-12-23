@@ -79,7 +79,7 @@ App 的项目、文件或资源白名单由 App 自己维护；复杂设置放�
 
 ## 交互式绑定：由用户选择本次范围
 
-需要选择项目、能力等业务范围时，在已审批 `cliAccess` 中增加 `"bindProtocol": "interactive-v1"`，随前端产物交付 **`/apps/<listingKey>/cli-bind.html`**。此选择器是独立静态产物，不依赖普通 App 的 openModes 或 embedUrl。这是双端合同：目标门户须已部署对应 API 和 `/cli/auth`，仅更新类型不够。未声明的 App 沿用上面的 v1；声明后门户不再为该目标签发普通绑定 TDT，也不接受普通 TDT 确认。无需修改 CLI 的启动参数。
+需要选择项目、能力等业务范围时，在已审批 `cliAccess` 中增加 `"bindProtocol": "interactive-v1"`，随前端产物交付 **`/apps/<listingKey>/cli-bind.html`**。此选择器是独立静态产物，不依赖普通 App 的 openModes 或 embedUrl。这是双端合同：目标门户须已部署对应 API 和 `/cli/auth`，仅更新类型不够。未声明的 App 沿用上面的 v1；声明后门户不再为该目标签发普通绑定 TDT，也不接受普通 TDT 确认。选择交互式绑定不需要额外的 CLI 参数；登录回跳方式见下文「CLI 登录与退出」。
 
 1. 门户在原 `/cli/auth` 建一条 pending，取得 `POST /api/me/access-keys/:id/targets/:appKey/setup-ticket` 的短票，以 `Authorization: Bearer clib_…` 向受审 `bindPath` POST `{credentialId}`。**仅这个绑定端点**接纳短票，不把它当用户登录或资源 token。App 后端以**自己的平台托管、具有 `token.introspect` 能力的 SA Basic** 向固定门户 `POST /api/tokens/cli-binding/inspect`，JSON `{ "ticket": "<short ticket>" }`。核对返回的 `credentialId` 等于请求 ID，使用门户给出的 `userId, tenantId, appKey, listingKey, appId, installationRevision, scopes, expiresAt, bound`；`expiresAt` 是密钥到期，不是短票到期。短票不晚于 5 分钟、pending 或密钥本身的到期时间。不能指定另一目标或 pending，不能换普通 TDT。
 2. 若需选择，返回 HTTP 200 `{ "ok": true, "data": { "status": "configuration_required" } }`，**此时不确认、不创建可用策略**。无需另选且已经按本次范围提交本地绑定、确认同一目标时，可返回 `status: "bound"`。不要返回跳转 URL。门户保留同一 pending 和原 CLI 回调，让用户打开设置；可重新打开以取得新短票，不会创建新 key。首调失败或 App 返回 bound 但门户尚无相符确认时，只能重试同一目标、显式跳过或取消。协议或受审绑定路径发生变化，旧确认不能用于新交互绑定。
@@ -103,7 +103,7 @@ addEventListener('xgent:cli-binding', ({ detail: port }) => {
 ```
 
 4. App 后端对每次选择重新 inspect，按该用户在本租户的当前资格与 `scopes` 校验实际范围；只读选择不得要求写权限。先按本次 `credentialId` 和目标幂等提交本地策略，再用同一 SA Basic 与 `{ticket}` 调 `POST /api/tokens/cli-binding/confirm`。同一绑定的重试不扩大范围；不得采用最后一次选择、空选代表全部、或另外签一把钥匙。失败不报告保存成功。
-5. App 的 `return` 仅提示原页读取 `GET /api/me/access-keys/:id/bindings`。未发现该目标已确认时仍停留设置；确认后由用户完成原申请。跳过会摘除该目标并让其未过期票据失效，整次取消撤销 pending。完成时重新检查安装、同意和 scope；零目标、过期或会话主体变化均不交付可用密钥。明文只在原授权页和原回环回调中出现，不通过 App 或 port 传送。
+5. App 的 `return` 仅提示原页读取 `GET /api/me/access-keys/:id/bindings`。未发现该目标已确认时仍停留设置；确认后由用户完成原申请。跳过会摘除该目标并让其未过期票据失效，整次取消撤销 pending。完成时重新检查安装、同意和 scope；零目标、过期或会话主体变化均不交付可用密钥。设置与重试沿用原请求的回调地址和 S256 挑战值。激活后授权页一次性展示密钥；S256 回跳只带一次性码和 `state`，CLI 另行兑换同一把密钥。绑定 App 和 `MessagePort` 不接收密钥或兑换码。
 
 验收从真实 `/cli/auth` 选只读目标，用同一把 key 验所选资源可读、未选资源拒绝、写入拒绝；再验未确认返回、跳过单个目标、整次取消和过期。`apps/api/scripts/verify-cli-binding-browser.ts` 是门户仓内的隔离 App 夹具，外部 App 仓库不包含该脚本，仍须自行联验业务范围。
 
@@ -148,20 +148,65 @@ const target = candidates.find(item => item.appKey === configuredAppKey);
 
 ## CLI 登录与退出
 
-CLI 起一个本机回环监听，再在浏览器打开门户授权页：
+新客户端使用 **S256 一次性码**。先确认目标门户的授权页和 API 均已支持该流程。下例中 `portalOrigin` 是门户页面源，`{API}` 是 CLI 预先配置的可信门户 API 源（生产用 HTTPS，本机回环可用 HTTP），不能从回调中取地址。此流程交付用户访问密钥，不使用原生客户端的 OAuth 令牌端点。
 
-```
-{PORTAL}/cli/auth?redirect_uri=http://127.0.0.1:<port>/callback&state=<随机>&client=<客户端名>&name=<设备名>
+### 发起授权
+
+CLI 先仅在本机回环地址监听，再用浏览器打开 `authUrl`。每次登录独立生成随机 `state` 和高熵 `code_verifier`，后者只保存在本机内存，仅在兑换请求体中发送。
+
+```ts
+import { createHash, randomBytes } from "node:crypto";
+
+const redirectUri = `http://127.0.0.1:${port}/callback`;
+const state = randomBytes(16).toString("base64url");
+const verifier = randomBytes(32).toString("base64url");
+const authUrl = new URL("/cli/auth", portalOrigin);
+authUrl.search = new URLSearchParams({
+  redirect_uri: redirectUri, state, client: "my-tool", name: "laptop",
+  code_challenge: createHash("sha256").update(verifier, "ascii").digest("base64url"),
+  code_challenge_method: "S256",
+}).toString();
 ```
 
-- `redirect_uri` 只接受字面形式 `http://127.0.0.1:<port>/callback` 或 `http://localhost:<port>/callback`；`state` 为 16–128 位 `[A-Za-z0-9_-]`；`client` 可选，≤64 个可打印 ASCII；`name` 可选，≤100 字符；出现其他参数或参数重复时页面直接拒绝。默认密钥名为 `<client>@<name>`。
-- 用户在页面选择服务与权限并确认后，浏览器回跳 `<redirect_uri>?key=<明文>&state=<原值>`；用户拒绝时回跳 `?error=access_denied&state=<原值>`。CLI 必须核对 `state`。页面同时展示明文，回环不可达（远程 shell）时让用户手动复制。
-- 退出：`POST {PORTAL}/api/access-keys/self/targets/<appKey>/revoke`，`Authorization: Bearer <xuak_ 密钥>`，**不带 body**。摘除该 App 目标，最后一个目标摘除时整把密钥吊销；重复调用仍返回 200 `{ revoked: true }`。未知密钥 401，该 App 不是绑定目标报 `TARGET_NOT_ALLOWED`，每把密钥每分钟 60 次。
+- `redirect_uri` 只接受字面形式 `http://127.0.0.1:<port>/callback` 或 `http://localhost:<port>/callback`，端口 1–65535、无前导零。`state` 为 16–128 位 `[A-Za-z0-9_-]`。`client` 可选，≤64 个可打印 ASCII；`name` 可选，≤100 字符、不含控制字符。默认密钥名为 `<client>@<name>`。
+- RFC 7636 校验值为 43–128 个 ASCII 字母、数字或 `-._~`。`code_challenge` 是该值的 SHA-256 摘要经无填充 base64url 编码的 43 个字符，与 `code_challenge_method=S256` 各传一次。只传一项、空挑战值或方法、方法不符、重复或未知参数（包括 `code_verifier`）均拒绝。
+- 只有两项新参数都未提供时，存量客户端才沿用 `?key=…&state=…`，密钥仍可能进入浏览器历史。新客户端遇到旧门户或混版不支持时应报告不可用，**不得重试旧模式**。
+
+### 处理回跳
+
+用户登录、完成所需的二次验证后，核对组织，选择服务与权限并确认，按需完成绑定设置。门户保留原请求，只激活绑定成功的目标。CLI **先核对 `state` 与本次原值一致**，只接受以下两组参数之一，各项恰好一次，不接受 `key`：
+
+- 成功：用户在结果页点击返回终端，浏览器才打开 `<redirect_uri>?code=<一次性码>&state=<原值>`。码从激活成功出码起最多有效 **60 秒**，不晚于密钥到期；停留在结果页的时间也计入。收到后立即兑换。
+- 拒绝或取消：`<redirect_uri>?error=access_denied&state=<原值>`。CLI 报告已取消，不兑换。设置中取消时门户先撤销 pending。
+
+回环不可达（如远程 shell）时，用户可在结果页手动复制密钥。激活成功但未取得码或码已过期时，返回终端不可用，仍可复制或重新登录。**缺码不代表未签发**。新流程的任何 URL 都不得包含密钥或校验值；不要记录完整回环地址、票据、兑换请求体或含密钥的响应。
+
+### 兑换与退出
+
+CLI 直接向 `{API}` 发送一次请求，**不跟随重定向**，无需 Cookie、Bearer 或客户端密钥。JSON 只传以下三个字符串；`redirect_uri` 与申请时的值逐字相同，不可互换 `localhost` 和 `127.0.0.1` 或改端口。
+
+```http
+POST /api/access-keys/cli/token
+Content-Type: application/json
+
+{"code":"<回跳码>","code_verifier":"<本机校验值>","redirect_uri":"<原回调地址>"}
+```
+
+响应为 `Cache-Control: no-store`。同时检查 HTTP 状态和 `ok`：
+
+- HTTP 200 `{"ok":true,"data":{"key":"<xuak_…>"}}`：返回本次已激活的同一把密钥，不重新签发或扩大权限。安全保存 `data.key`，以 `Authorization: Bearer <密钥>` 调 `GET {API}/api/access-keys/self`，按「使用与发现」核对可用目标。
+- HTTP 200、`ok:false`、`error.code=INVALID_GRANT`：码无效、已用、过期、校验值或回调不符、密钥已撤销或已无有效目标，均不透露签发状态。门户先消费码再核验，校验失败也不能复用，并发最多一次成功。
+- 请求格式或字段错误返回 400 `VALIDATION_FAILED`；每 IP 每 60 秒最多 60 次，超限返回 429 `RATE_LIMITED`（`error.details.retryAfter` 为需等待的秒数）；依赖不可用返回 503 `PORTAL_UNAVAILABLE`。
+
+兑换失败或响应不明时不重放、不降级，重新发起授权。签发结果不明或遗留密钥不再需要时，到门户个人凭证中核对并撤销。
+
+退出：`POST {API}/api/access-keys/self/targets/<appKey>/revoke`，`Authorization: Bearer <xuak_ 密钥>`，**不带 body**。摘除该 App 目标，最后一个目标摘除时整把密钥吊销；重复调用仍返回 200 `{ revoked: true }`。未知密钥 401，该 App 不是绑定目标报 `TARGET_NOT_ALLOWED`，每把密钥每分钟 60 次。
 
 ## 联调验收
 
 1. 用未在门户代码登记过的 App key，经 manifest 注册和安装后，它出现在当前用户可授权的目录中；pending 提案不改变生效目录。
 2. 必选和默认权限按声明显示，权限文案来自 `scopeLabels`；未同意、越界、缺必选权限、超过期限时不能签发。
-3. 完成 pending → 目标绑定票据 → 本地提交与确认 → 激活 → 自省与服务发现。验证部分绑定失败和全部失败，失败 App 不可使用密钥。
+3. 从未登录发起 S256 授权，经登录和所需的二次验证回到原请求，完成 pending → 目标绑定票据 → 本地提交与确认 → 激活 → 回跳兑换 → 自省与服务发现。验证部分绑定失败和全部失败，失败 App 不可使用密钥。
 4. pending 期间撤回声明、撤回 consent 或卸载 App，后续绑定和激活不得继续授予该目标；既有 App 直接签发密钥不被 CLI 声明撤回误伤。
 5. 实际访问机器入口，验证跨租户、无本地绑定、资源范围越界、撤销密钥及重复绑定。类型和 SDK 单测不代替这条端到端链路。
+6. 检查浏览器历史和回环请求，确认成功回跳只有 `code`、`state`，取消只回 `error=access_denied` 和 `state`。分别用独立授权验证重放、错误校验值、换回调地址和过期均无法兑换；只记录参数名和脱敏结果。
