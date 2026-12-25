@@ -131,6 +131,19 @@ RULE @safe_process_termination:
   MUST_NOT: [pkill, killall, process_group_signals,
              "Kill by name or command-line pattern, even with exact or newest-match flags, or feed search results directly to kill."]
 
+RULE @safe_recursive_deletion:
+  WHEN: "Using rm -rf or equivalent forced recursive deletion"
+  MUST: |
+    Keep temporary paths in dedicated variables (e.g. tmp_home). A command-local HOME override expires with that command.
+    Verify each expanded absolute path, including .. and symlinks, against the intended target before deletion.
+    Stop on empty, unresolved or unexpected targets; never use confirmation to bypass a mismatch.
+    Routine cleanup needs no extra prompt for authorized disposable artifacts inside the repo or verified
+    temporary directories created by this task, even outside the repo.
+    Otherwise show the exact paths and deletion impact, then block for explicit user confirmation.
+    Silence or timeout is not consent.
+  MUST_NOT: ["Use HOME, PATH or other ambient variables as scratch storage or infer cleanup targets from command-local overrides.",
+             "Delete the filesystem root, user home or repository root as cleanup."]
+
 RULE @temporary_resource_cleanup:
   WHEN: code_and_test_reviews_completed
   MUST: ["Inspect task-related temporary directories, Git worktrees, branches and Docker containers.",
