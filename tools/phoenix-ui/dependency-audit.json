@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-11-25T09:52:27.233Z",
+  "checkedAt": "2026-12-25T17:46:09.836Z",
   "status": "passed",
   "scope": "Locked Rust (all features/targets/build/dev), Node/Bun build dependencies and bundled fonts/JS; final package/platform acceptance is separate",
   "tools": {
@@ -11,26 +11,26 @@
   },
   "database": {
     "url": "https://github.com/RustSec/advisory-db",
-    "revision": "899077d9d471b9fd3dbf4b2faea8ef26e83692e8",
-    "tree": "f89220a21bd0d0b2d2fe1323a5c36f8edcedc01b",
-    "commitAt": "2026-11-09T11:48:10+01:00",
-    "treeListingSha256": "cf303ecc442afe56b28879739afa10d73ab23af7c40bea1d312ea4496d0cf66f",
-    "preparedAt": "2026-11-13T02:03:20.721Z"
+    "revision": "bc59f0e1a3b483937cc168f612e1fee83e0216ec",
+    "tree": "806ee3ca26ed1e2cfa2ad0b3a26ff9d1594f8da2",
+    "commitAt": "2026-12-24T13:07:25+01:00",
+    "treeListingSha256": "4acec4c3a4b3bd9cb2d84c0a5c8806d624aeb33dcf46e07723b5f8aa090595c1",
+    "preparedAt": "2026-12-25T17:44:54.190Z"
   },
   "inputs": {
-    "cargoLockSha256": "f4dd471cd0eb4f26685140c41bdcbe3c8b9f2a0baf60b15b16aca30788db08f2",
-    "bunLockSha256": "c77e9373b5193a6ee154c9c44238a042dc449e583356cb172e94ecf006875230",
+    "cargoLockSha256": "882f92a25a72241664c522c36f2c29c013033efa2b00b6c910c3bc7f3f731a75",
+    "bunLockSha256": "0c4bf068e1a0b3fd9ad6038c7233a78cf7c8dc0327df4ad7037eba7823345a43",
     "policySha256": "ca369705c8ce28efdbdc96fcc666e579f17f394fb4c6696e993c3b2b8e46b095",
-    "checkerSha256": "67d690df826d4745cc4804ffe8b348936de5b26f51ad3662a34a14bf995811ec",
+    "checkerSha256": "c8f4b9c40c8844c7f0f8879a4686330e640c2ec956e33d2f03889ecd1272eb80",
     "buildToolsSha256": "8d08482bcded6ba512aba03a73b5a7a90a7810f6c95375647c2be5982955e84c"
   },
   "npm": {
     "packages": 53,
     "additionalBundledPackages": 1,
     "findings": 0,
-    "queriedAt": "2026-11-13T02:03:24.284Z",
+    "queriedAt": "2026-12-25T17:44:57.776Z",
     "endpoint": "https://registry.npmjs.org/-/npm/v1/security/advisories/bulk",
-    "requestSha256": "0a8445184516d9b6dc947e1b594be8d5c7ef6928188fda59fac4784fd4811a3c",
+    "requestSha256": "dccc260c5df1c1e0d180377a4051c727987090422635b3a14343bff49000e642",
     "responseSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
     "bunResponseSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
   },
@@ -45,7 +45,7 @@
       },
       "licenses": {
         "errors": 0,
-        "helps": 205,
+        "helps": 206,
         "notes": 2,
         "warnings": 0
       }
@@ -53,11 +53,11 @@
     "findings": []
   },
   "inventory": {
-    "rustPackages": 206,
+    "rustPackages": 207,
     "nodePackages": 53,
     "bundledPackages": 1,
     "resources": 44,
-    "preservedTexts": 178
+    "preservedTexts": 179
   },
   "commands": {
     "prepare": "node scripts/check-phoenix-deps.mjs --prepare",

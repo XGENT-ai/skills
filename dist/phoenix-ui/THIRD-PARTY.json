@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "inputs": {
-    "cargoLockSha256": "f4dd471cd0eb4f26685140c41bdcbe3c8b9f2a0baf60b15b16aca30788db08f2",
-    "bunLockSha256": "c77e9373b5193a6ee154c9c44238a042dc449e583356cb172e94ecf006875230",
+    "cargoLockSha256": "882f92a25a72241664c522c36f2c29c013033efa2b00b6c910c3bc7f3f731a75",
+    "bunLockSha256": "0c4bf068e1a0b3fd9ad6038c7233a78cf7c8dc0327df4ad7037eba7823345a43",
     "policySha256": "ca369705c8ce28efdbdc96fcc666e579f17f394fb4c6696e993c3b2b8e46b095",
-    "checkerSha256": "67d690df826d4745cc4804ffe8b348936de5b26f51ad3662a34a14bf995811ec",
+    "checkerSha256": "c8f4b9c40c8844c7f0f8879a4686330e640c2ec956e33d2f03889ecd1272eb80",
     "buildToolsSha256": "8d08482bcded6ba512aba03a73b5a7a90a7810f6c95375647c2be5982955e84c"
   },
   "rust": [
@@ -797,26 +797,44 @@
       ]
     },
     {
+      "name": "foldhash",
+      "version": "0.2.0",
+      "license": "Zlib",
+      "sourceUrl": "https://static.crates.io/crates/foldhash/foldhash-0.2.0.crate",
+      "checksum": "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb",
+      "sourceUnmodified": true,
+      "licenses": [
+        {
+          "path": "THIRD-PARTY-LICENSES/b1181a40b2a7b25cf66fd01481713bc1005df082c53ef73e851e55071b102744.txt",
+          "sha256": "b1181a40b2a7b25cf66fd01481713bc1005df082c53ef73e851e55071b102744",
+          "originalLocation": "https://docs.rs/crate/foldhash/0.2.0/source/LICENSE"
+        }
+      ],
+      "licenseLocations": [
+        "https://docs.rs/crate/foldhash/0.2.0/source/Cargo.toml.orig"
+      ]
+    },
+    {
       "name": "form_urlencoded",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://static.crates.io/crates/form_urlencoded/form_urlencoded-1.2.2.crate",
-      "checksum": "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf",
+      "sourceUrl": "https://static.crates.io/crates/form_urlencoded/form_urlencoded-1.2.3.crate",
+      "checksum": "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e",
       "sourceUnmodified": true,
       "licenses": [
         {
           "path": "THIRD-PARTY-LICENSES/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "originalLocation": "https://docs.rs/crate/form_urlencoded/1.2.2/source/LICENSE-APACHE"
+          "originalLocation": "https://docs.rs/crate/form_urlencoded/1.2.3/source/LICENSE-APACHE"
         },
         {
           "path": "THIRD-PARTY-LICENSES/20c7855c364d57ea4c97889a5e8d98470a9952dade37bd9248b9a54431670e5e.txt",
           "sha256": "20c7855c364d57ea4c97889a5e8d98470a9952dade37bd9248b9a54431670e5e",
-          "originalLocation": "https://docs.rs/crate/form_urlencoded/1.2.2/source/LICENSE-MIT"
+          "originalLocation": "https://docs.rs/crate/form_urlencoded/1.2.3/source/LICENSE-MIT"
         }
       ],
       "licenseLocations": [
-        "https://docs.rs/crate/form_urlencoded/1.2.2/source/Cargo.toml.orig"
+        "https://docs.rs/crate/form_urlencoded/1.2.3/source/Cargo.toml.orig"
       ]
     },
     {
@@ -1241,7 +1259,7 @@
     },
     {
       "name": "impeccable-browser",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/browser",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1265,7 +1283,7 @@
     },
     {
       "name": "impeccable-common",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/common",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1289,7 +1307,7 @@
     },
     {
       "name": "impeccable-comp",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/comp",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1313,7 +1331,7 @@
     },
     {
       "name": "impeccable-comp-verbs",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/comp-verbs",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1337,7 +1355,7 @@
     },
     {
       "name": "impeccable-context",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/context",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1361,7 +1379,7 @@
     },
     {
       "name": "impeccable-core",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/core",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1385,7 +1403,7 @@
     },
     {
       "name": "impeccable-detect",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/detect",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1409,7 +1427,7 @@
     },
     {
       "name": "impeccable-foundation",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/foundation",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1433,7 +1451,7 @@
     },
     {
       "name": "impeccable-hook",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/hook",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1457,7 +1475,7 @@
     },
     {
       "name": "impeccable-html",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/html",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1481,7 +1499,7 @@
     },
     {
       "name": "impeccable-live",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/live",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1505,7 +1523,7 @@
     },
     {
       "name": "impeccable-skills",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/skills",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -1529,7 +1547,7 @@
     },
     {
       "name": "impeccable-wasm",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/wasm",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -2085,7 +2103,7 @@
     },
     {
       "name": "phoenix-ui",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/cli",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -2109,7 +2127,7 @@
     },
     {
       "name": "phoenix-ui-install",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceEvidence": "New local Phoenix workspace source; not present in the pinned upstream import",
       "localManifest": "tools/phoenix-ui/crates/install/Cargo.toml",
@@ -2132,7 +2150,7 @@
     },
     {
       "name": "phoenix-ui-rules",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceEvidence": "New local Phoenix workspace source; not present in the pinned upstream import",
       "localManifest": "tools/phoenix-ui/crates/rules/Cargo.toml",
@@ -2865,94 +2883,94 @@
     },
     {
       "name": "serde",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://static.crates.io/crates/serde/serde-1.0.229.crate",
-      "checksum": "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba",
+      "sourceUrl": "https://static.crates.io/crates/serde/serde-1.0.230.crate",
+      "checksum": "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9",
       "sourceUnmodified": true,
       "licenses": [
         {
           "path": "THIRD-PARTY-LICENSES/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt",
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
-          "originalLocation": "https://docs.rs/crate/serde/1.0.229/source/LICENSE-APACHE"
+          "originalLocation": "https://docs.rs/crate/serde/1.0.230/source/LICENSE-APACHE"
         },
         {
           "path": "THIRD-PARTY-LICENSES/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-          "originalLocation": "https://docs.rs/crate/serde/1.0.229/source/LICENSE-MIT"
+          "originalLocation": "https://docs.rs/crate/serde/1.0.230/source/LICENSE-MIT"
         }
       ],
       "licenseLocations": [
-        "https://docs.rs/crate/serde/1.0.229/source/Cargo.toml.orig"
+        "https://docs.rs/crate/serde/1.0.230/source/Cargo.toml.orig"
       ]
     },
     {
       "name": "serde_core",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://static.crates.io/crates/serde_core/serde_core-1.0.229.crate",
-      "checksum": "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48",
+      "sourceUrl": "https://static.crates.io/crates/serde_core/serde_core-1.0.230.crate",
+      "checksum": "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28",
       "sourceUnmodified": true,
       "licenses": [
         {
           "path": "THIRD-PARTY-LICENSES/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt",
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
-          "originalLocation": "https://docs.rs/crate/serde_core/1.0.229/source/LICENSE-APACHE"
+          "originalLocation": "https://docs.rs/crate/serde_core/1.0.230/source/LICENSE-APACHE"
         },
         {
           "path": "THIRD-PARTY-LICENSES/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-          "originalLocation": "https://docs.rs/crate/serde_core/1.0.229/source/LICENSE-MIT"
+          "originalLocation": "https://docs.rs/crate/serde_core/1.0.230/source/LICENSE-MIT"
         }
       ],
       "licenseLocations": [
-        "https://docs.rs/crate/serde_core/1.0.229/source/Cargo.toml.orig"
+        "https://docs.rs/crate/serde_core/1.0.230/source/Cargo.toml.orig"
       ]
     },
     {
       "name": "serde_derive",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://static.crates.io/crates/serde_derive/serde_derive-1.0.229.crate",
-      "checksum": "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348",
+      "sourceUrl": "https://static.crates.io/crates/serde_derive/serde_derive-1.0.230.crate",
+      "checksum": "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e",
       "sourceUnmodified": true,
       "licenses": [
         {
           "path": "THIRD-PARTY-LICENSES/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt",
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
-          "originalLocation": "https://docs.rs/crate/serde_derive/1.0.229/source/LICENSE-APACHE"
+          "originalLocation": "https://docs.rs/crate/serde_derive/1.0.230/source/LICENSE-APACHE"
         },
         {
           "path": "THIRD-PARTY-LICENSES/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-          "originalLocation": "https://docs.rs/crate/serde_derive/1.0.229/source/LICENSE-MIT"
+          "originalLocation": "https://docs.rs/crate/serde_derive/1.0.230/source/LICENSE-MIT"
         }
       ],
       "licenseLocations": [
-        "https://docs.rs/crate/serde_derive/1.0.229/source/Cargo.toml.orig"
+        "https://docs.rs/crate/serde_derive/1.0.230/source/Cargo.toml.orig"
       ]
     },
     {
       "name": "serde_json",
-      "version": "1.0.151",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://static.crates.io/crates/serde_json/serde_json-1.0.151.crate",
-      "checksum": "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14",
+      "sourceUrl": "https://static.crates.io/crates/serde_json/serde_json-1.0.157.crate",
+      "checksum": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
       "sourceUnmodified": true,
       "licenses": [
         {
           "path": "THIRD-PARTY-LICENSES/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt",
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
-          "originalLocation": "https://docs.rs/crate/serde_json/1.0.151/source/LICENSE-APACHE"
+          "originalLocation": "https://docs.rs/crate/serde_json/1.0.157/source/LICENSE-APACHE"
         },
         {
           "path": "THIRD-PARTY-LICENSES/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-          "originalLocation": "https://docs.rs/crate/serde_json/1.0.151/source/LICENSE-MIT"
+          "originalLocation": "https://docs.rs/crate/serde_json/1.0.157/source/LICENSE-MIT"
         }
       ],
       "licenseLocations": [
-        "https://docs.rs/crate/serde_json/1.0.151/source/Cargo.toml.orig"
+        "https://docs.rs/crate/serde_json/1.0.157/source/Cargo.toml.orig"
       ]
     },
     {
@@ -3596,25 +3614,25 @@
     },
     {
       "name": "url",
-      "version": "2.5.8",
+      "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://static.crates.io/crates/url/url-2.5.8.crate",
-      "checksum": "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
+      "sourceUrl": "https://static.crates.io/crates/url/url-2.5.9.crate",
+      "checksum": "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a",
       "sourceUnmodified": true,
       "licenses": [
         {
           "path": "THIRD-PARTY-LICENSES/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "originalLocation": "https://docs.rs/crate/url/2.5.8/source/LICENSE-APACHE"
+          "originalLocation": "https://docs.rs/crate/url/2.5.9/source/LICENSE-APACHE"
         },
         {
           "path": "THIRD-PARTY-LICENSES/b38f11f6096706e6de553dabe2a7ed142d59b6fa8c97e290c67496154745cdd5.txt",
           "sha256": "b38f11f6096706e6de553dabe2a7ed142d59b6fa8c97e290c67496154745cdd5",
-          "originalLocation": "https://docs.rs/crate/url/2.5.8/source/LICENSE-MIT"
+          "originalLocation": "https://docs.rs/crate/url/2.5.9/source/LICENSE-MIT"
         }
       ],
       "licenseLocations": [
-        "https://docs.rs/crate/url/2.5.8/source/Cargo.toml.orig"
+        "https://docs.rs/crate/url/2.5.9/source/Cargo.toml.orig"
       ]
     },
     {
@@ -4294,7 +4312,7 @@
     },
     {
       "name": "xtask",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/pbakaus/impeccable/tree/508d7e8955de3b3caf2d8676e85206723d41a887/crates/xtask",
       "sourceEvidence": "Imported Apache-2.0 base; local workspace version/modifications are not an upstream release",
@@ -5440,19 +5458,19 @@
     },
     {
       "name": "ws",
-      "version": "8.22.0",
+      "version": "8.23.4",
       "license": "MIT",
-      "integrity": "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==",
-      "sourceUrl": "https://registry.npmjs.org/ws/8.22.0",
+      "integrity": "sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==",
+      "sourceUrl": "https://registry.npmjs.org/ws/8.23.4",
       "licenses": [
         {
           "path": "THIRD-PARTY-LICENSES/2b29dcfe0d6471f7e8c92c5fb38c9f93edee10330937055440192f1832b1ecef.txt",
           "sha256": "2b29dcfe0d6471f7e8c92c5fb38c9f93edee10330937055440192f1832b1ecef",
-          "originalLocation": "npm:ws@8.22.0/LICENSE"
+          "originalLocation": "npm:ws@8.23.4/LICENSE"
         }
       ],
       "licenseLocations": [
-        "https://registry.npmjs.org/ws/8.22.0"
+        "https://registry.npmjs.org/ws/8.23.4"
       ]
     },
     {
@@ -6470,7 +6488,7 @@
     {
       "path": "tools/phoenix-ui/crates/live/assets/detect-antipatterns-browser.js",
       "importedPath": "crates/live/assets/detect-antipatterns-browser.js",
-      "sha256": "f742c53dccb6b1c2769db6309ebc346a177977bdea907d7abca5cf5a8568f399",
+      "sha256": "2b8c7f7f40a27cb3955d617f021d532ca35a6d40987e1664d45bbda4703dc943",
       "license": "Apache-2.0",
       "licenses": [
         {

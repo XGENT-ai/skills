@@ -14,8 +14,8 @@ const dbRoot = path.join(prepared, 'advisory-dbs');
 const dbPath = path.join(dbRoot, 'advisory-db-3157b0e258782691');
 export const databasePin = {
   url: 'https://github.com/RustSec/advisory-db',
-  revision: '899077d9d471b9fd3dbf4b2faea8ef26e83692e8',
-  tree: 'f89220a21bd0d0b2d2fe1323a5c36f8edcedc01b',
+  revision: 'bc59f0e1a3b483937cc168f612e1fee83e0216ec',
+  tree: '806ee3ca26ed1e2cfa2ad0b3a26ff9d1594f8da2',
 };
 export const modernScreenshot = {
   name: 'modern-screenshot', version: '4.7.0', license: 'MIT',

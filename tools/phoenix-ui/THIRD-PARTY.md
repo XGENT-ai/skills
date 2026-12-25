@@ -14,8 +14,8 @@ node scripts/check-phoenix-deps.mjs --prepare
 
 This fetches the official RustSec database into ignored
 `local/phoenix-ui/dependency-audit/advisory-dbs/`, then selects commit
-`b8a1a33e246a0a9a3b5f377248c41a503defec74` (tree
-`7310ad041f7925accfc258bec7fb4f76fb7ff4a9`). It records the acquisition time
+`bc59f0e1a3b483937cc168f612e1fee83e0216ec` (tree
+`806ee3ca26ed1e2cfa2ad0b3a26ff9d1594f8da2`). It records the acquisition time
 in `prepared.json`. It also retrieves the pinned modern-screenshot archive
 and missing Puppeteer license, verifies the source pins, runs Bun 1.4.4's
 `bun audit --json`, and sends the complete locked/bundled package-name/version

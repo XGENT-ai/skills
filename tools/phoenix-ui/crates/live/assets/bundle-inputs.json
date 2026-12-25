@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "inputSha256": "1d12c91326cbdf968cd18352cafbfe6a957b985f8ed906fad3bd05a1e5c6e48c",
+  "inputSha256": "7f00e5d9422383cf12f7a6d440f1c5bab175eb6f51d6e892ac5beafef411cabb",
   "inputs": {
     ".cargo/config.toml": {
       "sha256": "716b49c90c25aeeebc4b0359b111a62927d166a1d7f02c4fe83b89d55fb74887",
       "size": 49
     },
     "Cargo.lock": {
-      "sha256": "f4dd471cd0eb4f26685140c41bdcbe3c8b9f2a0baf60b15b16aca30788db08f2",
-      "size": 47678
+      "sha256": "882f92a25a72241664c522c36f2c29c013033efa2b00b6c910c3bc7f3f731a75",
+      "size": 47883
     },
     "Cargo.toml": {
-      "sha256": "a443b67fc6afef123bdfb86dc259d0502b0e1b0ca6654289f38565b3d3147eac",
+      "sha256": "46674a9b932a8d68a595d1923d75daa101a49f111e47eead7fcef8a4548dd47d",
       "size": 1190
     },
     "browser-bundle/00-header.js": {
@@ -303,8 +303,8 @@
   },
   "outputs": {
     "crates/live/assets/detect-antipatterns-browser.js": {
-      "sha256": "f742c53dccb6b1c2769db6309ebc346a177977bdea907d7abca5cf5a8568f399",
-      "size": 2010993
+      "sha256": "2b8c7f7f40a27cb3955d617f021d532ca35a6d40987e1664d45bbda4703dc943",
+      "size": 2017497
     }
   }
 }

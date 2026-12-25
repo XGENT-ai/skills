@@ -7,8 +7,8 @@ publish = false
 
 [dependencies]
 jsonschema = { version = "=0.58.6", default-features = false }
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = { version = "=1.0.151", features = ["preserve_order"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
 sha2 = "=0.10.9"
 scraper = "=0.27.0"
 icu_segmenter = { version = "=2.0.0", default-features = false, features = ["compiled_data"] }
@@ -21,7 +21,7 @@ icu_properties = { version = "=2.0.2", default-features = false, features = ["co
 libc = "=0.2.190"
 tungstenite = { version = "=0.28.0", default-features = false, features = ["handshake"] }
 base64 = "=0.22.1"
-url = "=2.5.8"
+url = "=2.5.9"
 ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
 chrono = { version = "=0.4.45", default-features = false }
 chrono-tz = { version = "=0.10.4", default-features = false }
@@ -29,7 +29,7 @@ chrono-tz = { version = "=0.10.4", default-features = false }
 zerofrom = { version = "=0.1.8", default-features = false, features = ["alloc"] }
 
 [build-dependencies]
-serde_json = { version = "=1.0.151", features = ["preserve_order"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
 sha2 = "=0.10.9"
 
 [profile.release]

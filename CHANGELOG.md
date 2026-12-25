@@ -2,6 +2,13 @@
 
 记录版本变更与历史开发事项；安装和使用方法见 [README.md](README.md)。以下为从 README 迁出的历史记录，不是完整发布历史。
 
+## 0.7.15
+
+- `xgent-skills install` 新增五个按技术栈细分的 agent：`backend-rust`、`backend-typescript`、`backend-go`、`backend-python`、`frontend-react`，各自约定必加载与按需加载的 skill（见 README 的 Agents 一节）。`dev-plan` 生成的计划会让主 agent 把编码任务交给技术栈匹配的 agent，没有匹配项时照常实施。
+- Phoenix UI 0.1.3 与 Phoenix Diagram 0.2.2 升级 serde_json、url 与 serde，修复 RUSTSEC-2026-0592、0649、0650、0659；构建依赖 ws 升级，修复 GHSA-37g9-w4hg-h9qr；复钉 RustSec 数据库。
+- Phoenix Diagram 的 workflow 布线优先选择不超出桌面可读宽度的路线，减少因画布过宽导致的副标签可读性失败。
+- 新增 chrome-extensions、discuss-dev-plan、modern-web-guidance、nano-banana-parallax、patent-disclosure-cn、ui-prototype、use-logging-service、use-spi 八个 skill；更新 SDLC、CRD、UI 评审与 Portal 相关 skill。
+
 ## 0.7.14
 
 - Phoenix UI 0.1.2 与 Phoenix Diagram 0.2.1 不再提供 macOS Intel 引擎。支持的平台为 macOS Apple Silicon、Linux x64 和 Linux ARM64；此前发布的版本不受影响。

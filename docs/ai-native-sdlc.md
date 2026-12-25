@@ -10,7 +10,7 @@
 | --- | --- |
 | 仓库 | https://github.com/XGENT-ai/skills.git |
 | 分支 / 核对基线 | `main` / `9b8b4a78`（2026-11-29） |
-| npm 包版本 | `0.7.14`（[package.json](../package.json)），不代表每个已安装 skill 的版本 |
+| npm 包版本 | `0.7.15`（[package.json](../package.json)），不代表每个已安装 skill 的版本 |
 | 许可证 | 仓库默认 [MIT](../LICENSE)；[software-copyright-docs](../skills/software-copyright-docs/LICENSE) 单独以 AGPL-3.0-only 分发 |
 | 调查范围 | 需求与跨项目协作、计划、实施与测试、代码/UI 验收、差距回补及交付；以 `skills/` 源合同为准，SPMS 集成另列 |
 
