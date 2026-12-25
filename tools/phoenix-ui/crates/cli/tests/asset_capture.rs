@@ -57,7 +57,7 @@ fn native_capture_distinguishes_paint_from_file_presence() {
                     "<div id=art style='width:80px;height:80px;background-image:url(/art.png),url(/art.png);background-size:cover'></div>"
                 } else if mode == "decoration" {
                     "<img id='art' width='80' height='80' src='/transparent.png' style='background:red;box-shadow:0 0 4px blue'>"
-                } else if mode == "background" {
+                } else if mode == "background" || mode == "background-important" {
                     "<div id='art' style='width:80px;height:80px;background:url(/art.png) center/cover'></div>"
                 } else if mode == "wrong" || mode == "footer-trap" {
                     "<img id='art' width='80' height='80' src='/collision/art.png'>"
@@ -73,8 +73,9 @@ fn native_capture_distinguishes_paint_from_file_presence() {
                 };
                 let extra = match mode {
                     "many-text-pseudos" => "<div id=text-only style='position:absolute;top:500px'></div><style>.marker::before,.marker::after{content:'x'}</style><script>for(let i=0;i<300;i++){const el=document.createElement('span');el.className='marker';document.querySelector('#text-only').append(el)}</script>",
-                    "pseudo-specificity" => "<style>#art#art#art::before{background-image:url(/art.png)!important}</style>",
-                    "pseudo-mutating" => "<script>setInterval(()=>{if(getComputedStyle(document.querySelector('#art'),'::before').backgroundImage.includes('none'))document.body.dataset.touched='yes'},0)</script>",
+                    "background-important" => "<style>#art#art{background-size:cover!important}</style>",
+                    "pseudo-specificity" => "<style>#art#art#art::before{background-size:cover!important}</style>",
+                    "pseudo-mutating" => "<script>setInterval(()=>{if(getComputedStyle(document.querySelector('#art'),'::before').backgroundSize.includes('0px'))document.body.dataset.touched='yes'},0)</script>",
                     "pseudo-neighbor" => {
                         "<style>#art::before{content:''}</style><div style='position:absolute;left:20px;top:20px;width:80px;height:20px' class='ribbon'></div><style>.ribbon::before{content:'';position:absolute;inset:0;background-image:linear-gradient(white,white)}</style>"
                     }
@@ -155,6 +156,7 @@ fn native_capture_distinguishes_paint_from_file_presence() {
         "footer",
         "wrong",
         "background",
+        "background-important",
         "footer-trap",
         "canvas",
         "pseudo-neighbor",

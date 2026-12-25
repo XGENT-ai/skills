@@ -4,7 +4,7 @@
   "providers": {
     ".agent": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "447f58ac4bd6c8e02dede30203273f2b3527425a08e4be20cd0bc14bd1c6460b",
+        "skills/phoenix-ui/SKILL.md": "65e11549a5f6b4e2b0deb50150b4fed67bc4ac38a0a055d719d602a4fe4b1210",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -53,7 +53,7 @@
         "skills/phoenix-ui/reference/typeset.md": "fa8b9e693b9854e310146f32b13fd8190698c042eef711e4a35a060d70cf9242",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "cd800a0d4d076ac950ca80f5c040271fb27629f2f33a302bfe0a2b24d03a43e0",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -77,7 +77,7 @@
     },
     ".agents": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "6d1f448d6b98d42ab485ffe237ba4aa8420a4135525b86fc3079402b8d0c34b4",
+        "skills/phoenix-ui/SKILL.md": "5605b7b83386af31affef68376ccb8e95f24a2b12b317de7e2bd5eefbf54b91d",
         "skills/phoenix-ui/agents/openai.yaml": "04a99e5bd37b67dcfce58391d37eaea6e41a6761a5a40ec8a25dd2adb6ccd8b7",
         "skills/phoenix-ui/reference/adapt.md": "8303e0f01da9da4a2ef7b4e1f5b7651efb1044c83996745fc0faca575c513eb7",
         "skills/phoenix-ui/reference/adapt.native.md": "4d9b07784a70b097aeec6b12228ba4296cc21be78a6df49b3003e1226a0b1c11",
@@ -127,7 +127,7 @@
         "skills/phoenix-ui/reference/typeset.md": "83ca1b7145cb63adb2b4889e4b9e201d1c887fa001e2c9bc9fd18015028373a5",
         "skills/phoenix-ui/reference/vague-feedback.md": "e7e868e13cfd2816bcdb976d47d1f3fbc975dc65dc217bd4ca09d5ac78a82881",
         "skills/phoenix-ui/reference/visualize.md": "41041a039c1b491362e9f77c18f8c90b6d6faaa7fcd934c8d2b72ce9391492f8",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -162,7 +162,7 @@
         "agents/phoenix-ui-manual-edit-applier.md": "7ef33bd502abd7e2d8804008704372643896b9c244aee7dc681099ddcdf4eb36",
         "agents/phoenix-ui-ux-walker.md": "ad3c8144f2ca3c37ed75c17ea46b2606ac4b96db46c3d074aebe48ea5351ea8a",
         "settings.json": "20b8b72818da3d6ef27464c327923c36eb3e6bd9c3d449885d873fb03a297104",
-        "skills/phoenix-ui/SKILL.md": "c307ae3bcd3e7a55db1b9cf4f7619f537a7985870e70654b70016948abce9029",
+        "skills/phoenix-ui/SKILL.md": "5e451bb81ce3cbaaea798d65faf63eba4c2832718a3b3cf8189912f05ab043e1",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -211,7 +211,7 @@
         "skills/phoenix-ui/reference/typeset.md": "0e95edb7d3cedee3c7b2c51886fba8daa9173c3723f8cc5882b0373a23c7873a",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "1095dc003a2a072e4b23b01a60907186dbf1c27ad053d6dd4f7f91a5a8780729",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -247,7 +247,7 @@
         "agents/phoenix-ui-manual-edit-applier.md": "24bf55d9b48e7c695e9c3bb111ef0b9dd9b557e43217a10abf5608161b9e21e8",
         "agents/phoenix-ui-ux-walker.md": "9bcdb09e5c1e412b54dd0b1eab5b83fb934a860bc21837448be0cbeb9348a00d",
         "hooks.json": "991058e46167ebe96f1cc851b326f70bf14397ee058a0a2833915ba6bfbf3d2c",
-        "skills/phoenix-ui/SKILL.md": "9e45b8c8eb62d627040e4f84eba0fff5f25684426963b392d7c20b80d2000b2b",
+        "skills/phoenix-ui/SKILL.md": "f0d1d266dc1f5a49efb9a4a438933b58922552ac188c877ddea301ae746232c5",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -296,7 +296,7 @@
         "skills/phoenix-ui/reference/typeset.md": "a5532aff35210c0ca57252fa7cfdad16dd04682aadef2db5786dad6afa51b186",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "83e38cae45ac51ca1a49ff945a2aad6ebd3a91aecef6decb703bb216c4a119fd",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -320,7 +320,7 @@
     },
     ".dsh": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "3d5ae356561198318673e6880f3a1a26b66b97db1e05ea8bf006cf12a92efc1d",
+        "skills/phoenix-ui/SKILL.md": "cd18dc6ed34501b44b489cd35cfedcf8f6baf892904de63a87bdf7bcf7369111",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -369,7 +369,7 @@
         "skills/phoenix-ui/reference/typeset.md": "d289a0a810d573df7d7ac57746c4902f7e7aa4b624954a13ccd73121a5ace308",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "6bc8ce597e3e19d38232b79985fd67e7a1fa7fcc6d29b261057a96c6a28a57f6",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -394,7 +394,7 @@
     ".gemini": {
       "files": {
         "settings.json": "3db3bf10970bae32ec16d04f1615b7a2c675086a265f267e1b38436e2a1545f2",
-        "skills/phoenix-ui/SKILL.md": "7d997fa410176e85ef6b0c92e497d0ef9bc6283a617d905f490ac3ee937c596e",
+        "skills/phoenix-ui/SKILL.md": "3e766e1395379fbc6236d38bae6f7b7bd5240888a448490ef7897a52502045b7",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -443,7 +443,7 @@
         "skills/phoenix-ui/reference/typeset.md": "cad4dd863367c84c2ed2fac293866e152c66a0333238960e33ef8bb703c651cf",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "74ed09efc60ea7e4021057942cf9c523ae951be2591abe67962a0fd98471aebe",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -473,7 +473,7 @@
         "agents/phoenix-ui-manual-edit-applier.agent.md": "253e9ff768f71429e48207e2a7ae5990953977a1593743350eb73601e03f290e",
         "agents/phoenix-ui-ux-walker.agent.md": "3ad5cda9c7c75de7aa527f1b6bd85207b95c27edaf6d84a64c18abc069ae47d1",
         "hooks/phoenix-ui.json": "5c0bece7962805525801aa6f1d6f23094d01fa50dea614eb3dde3e380c60625b",
-        "skills/phoenix-ui/SKILL.md": "b7febe2bffcc6616156cdfd59d2c9cc1bba8dd84f21259bec8808a6fe12c0bff",
+        "skills/phoenix-ui/SKILL.md": "5f2e8bec89871115a9e9b84a4d8d6a4b728d5f9207927a05c160a66b3c60da61",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -522,7 +522,7 @@
         "skills/phoenix-ui/reference/typeset.md": "340feff5c57ea00b1ae6460c4ba3b7de6cba985064292718bb2b0cbcf90dda63",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "dfc0a0e918701ced2cda0cc459a96975dc8f44198d49a928987bd5834f101413",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -552,7 +552,7 @@
         "agents/phoenix-ui-manual-edit-applier.md": "7ef33bd502abd7e2d8804008704372643896b9c244aee7dc681099ddcdf4eb36",
         "agents/phoenix-ui-ux-walker.md": "de6951d3a70a53c1df8b59c4ac2f053209e18b6ef899d9557732eb40bdbb84b4",
         "hooks/phoenix-ui.json": "ebdc6ebda20b9bc7e6488622caa4160fa90251333e947e94f78941b75d06fc93",
-        "skills/phoenix-ui/SKILL.md": "b7d78bfb8cfd2f64ad4786374cd731bab14384c2647e11b6e00baa789b277d66",
+        "skills/phoenix-ui/SKILL.md": "13fdad9ffd1db4ae08f24eccad503fae63e0ff5eef29993e9a1eee874ddac79a",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -601,7 +601,7 @@
         "skills/phoenix-ui/reference/typeset.md": "6b03fd42f620d2b1ee5b55e25f938955fbecdc8febe1bb678bce8988973dbf24",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "5dff4516e77cfa64ed6d7d9ff81d9394147aa35643dff89dd83d0c3f4e572c02",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -625,7 +625,7 @@
     },
     ".hermes": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "5af6e113f83a9cfb09dde1516d4eecb6b389e4a54523183102b32ea0c20cc6bc",
+        "skills/phoenix-ui/SKILL.md": "e2964e07a88ac11006504d25f45d4423d3e04ee96932787d2a176ec2d37e21b2",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -674,7 +674,7 @@
         "skills/phoenix-ui/reference/typeset.md": "11ec6dc2c5ad263fc321bea1a09baa61744a4d964e07b15c79475d6b9042fa32",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "f9545dc76ae8a3b53c47f96f95590ceac014fcf2ca75ac3e397e1839a0f052ac",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -698,7 +698,7 @@
     },
     ".kiro": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "4cab4bca3405c9a796e801d7a5dcf8799b9ac23c5ef35f67aa6fcb3b69287e96",
+        "skills/phoenix-ui/SKILL.md": "593231e2700e13ea7b756f4b19d5b14687112fdb713c88941b9cd34998f8439c",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -747,7 +747,7 @@
         "skills/phoenix-ui/reference/typeset.md": "d499c699874b97efdf24370cf5c21555c54cf205c6fe6ff05d5140d191938ba7",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "08e644af0542730bb375bffd979cbda874cafba83fe7eebd0b1575e1d539a6ce",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -772,7 +772,7 @@
     ".opencode": {
       "files": {
         "commands/phoenix-ui.md": "b80f3648b2f5b0e9e668f0fcd7d12a93e8fb72634a8604552376fe5923e1cbae",
-        "skills/phoenix-ui/SKILL.md": "1dcbb691b1266379ad070e2b6102e80a05fabdca24c1a59a97a134276b98ab80",
+        "skills/phoenix-ui/SKILL.md": "7945feb346f549d87a43995232c98b537d885f6c57f026989afca2ed281b5bc4",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -821,7 +821,7 @@
         "skills/phoenix-ui/reference/typeset.md": "ea35e1613fceb61d7682a2798489dbb76bf9b1d95d0c683eb297b6d233256b23",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "7a79b9c590fec8145f73cb6af8710e34cee53802b27b3c23f6fd9746dea7d977",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -845,7 +845,7 @@
     },
     ".pi": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "3bf01da01ff879cde108b787592a8b0c554b9cf5eb58db1e00a14e6433f8514a",
+        "skills/phoenix-ui/SKILL.md": "f61b94f976ae9a5ad0d0eae825fa70264f63ff0bd3099cb161d674b320190c52",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -894,7 +894,7 @@
         "skills/phoenix-ui/reference/typeset.md": "442110ec1be564f94c997dfb6c52f8948fa173ffd6c6881efdda1e139e8978d1",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "ef0fa9ad309c23f53d039783fc62238bd747f43df7c8df743734d960610ca16d",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -918,7 +918,7 @@
     },
     ".qoder": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "bde3ceff99dab48dc5a9bdc1fe4eaa126d3ea2e7efe04e6dbc6f80aeb127f54b",
+        "skills/phoenix-ui/SKILL.md": "7dd9ef8283d28ab27acdfda02e41df1846a567d2b3503a3afecbb20235d1160a",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -967,7 +967,7 @@
         "skills/phoenix-ui/reference/typeset.md": "85b529d024f88a0fbd45260a055b55ac64f6dab771987cc26b0adce73714a88a",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "2c8f1c3b86dd0f9a58b2e15a1ace9f92ffaea26c9c6be124c630242fa8461beb",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -991,7 +991,7 @@
     },
     ".rovodev": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "7db88cd618c5577262e4fda7a0cddb41029de203a6d418ba2d95470f42f04b81",
+        "skills/phoenix-ui/SKILL.md": "f6fe34266231670fd0460addf37e2ac2b08b98d2f153be7bb4fba510402206fe",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -1040,7 +1040,7 @@
         "skills/phoenix-ui/reference/typeset.md": "8963c53d4ebfb03b648b7b40eb10916525f11620e41a7bbde3fcf00dd6f5442e",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "5aa3d8111b20720407fe423a77b4ae84b2c3b71fbe9927b4ff3d73876f8ef5f5",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -1064,7 +1064,7 @@
     },
     ".trae": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "e0981e3ba5bbd9faae5a9e5f29f05ffa5e083ce8bebb551d12effaf71d9b3bd9",
+        "skills/phoenix-ui/SKILL.md": "c5019b57076d9424ed30fffc17597f8822e04d86dec2af770533edf4f3ea3ce9",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -1113,7 +1113,7 @@
         "skills/phoenix-ui/reference/typeset.md": "f21bf7924fa51ff5441146f608c70c21f73272e9fe5343f72eb2e45187534d35",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "3bfc7291be194ce4ad36be5b58ebbd2affd315703dfde200c8d0a62974ecf944",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -1137,7 +1137,7 @@
     },
     ".trae-cn": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "2ff295038ca41b46f58f2ea6d54095675663aaf9dee8a5c3f4af4151403da10b",
+        "skills/phoenix-ui/SKILL.md": "cb5f1b250234a59c5732aea19be346cebf170485f32c1e05853dcdaeb988b292",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -1186,7 +1186,7 @@
         "skills/phoenix-ui/reference/typeset.md": "7d476f94b9615a6ac7f3cf3323fc4a565b8360a4b41d9f2880431090fc7bc24d",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "55636413ce6df2a10727a36cd1c80ab827c798e8473f511ede50272a519ac573",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -1210,7 +1210,7 @@
     },
     ".veto": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "1ac44a5fe9d6ebcc77c96bfdffa0752e4b68150ec19062d1164bac9200a1a66d",
+        "skills/phoenix-ui/SKILL.md": "67f6a35ee25750fd945da9ca633c4f2f9ee6fadc7743b78ee067333912ce3168",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -1259,7 +1259,7 @@
         "skills/phoenix-ui/reference/typeset.md": "4a5f7cb0ab0fadfd4809675a01ecb33818f095ce4dd13b02efd9f1568d286034",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "04417fcd6036d1223fc855e868a8a3e4bc260aadab6afe6e649e96316ba5fe30",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",
@@ -1283,7 +1283,7 @@
     },
     ".vibe": {
       "files": {
-        "skills/phoenix-ui/SKILL.md": "c1ef4b535b04b934cefc23c58c3cb43acd5290ca6cadf3138a40af431121f85e",
+        "skills/phoenix-ui/SKILL.md": "f7454296a92ef13c30a3e0319725a7c2a38fbf064bb5f1ec02ee824819399f21",
         "skills/phoenix-ui/reference/adapt.md": "1c04a48d6f265209fdc79c5bf561d00aca892fa41f7eb48248c7848ad2b63eaf",
         "skills/phoenix-ui/reference/adapt.native.md": "3bfb871bd09629b58c791de3a054e1b81f546024aae5c0933ba6f2ecf76f50d5",
         "skills/phoenix-ui/reference/android.md": "058f81f256134841875fd3183e06b37a023de0c877fd2b9eecd97011640791fe",
@@ -1332,7 +1332,7 @@
         "skills/phoenix-ui/reference/typeset.md": "a6970ebfd973db196517e010c5d9289434bd28686bc678006e35548cf687a348",
         "skills/phoenix-ui/reference/vague-feedback.md": "9c71234a73c1dba4d174862a408663c75b8fc7ac72f66ecbe0aa0797deb42391",
         "skills/phoenix-ui/reference/visualize.md": "4edf4a869e9170e42bc732d46d816dc13e81e6dbb3cbe16deb0ee6eed6efca51",
-        "skills/phoenix-ui/scripts/VERSION": "2d2454ef0edeb462a6ce8b25d387aaa74df08093d5cea0428a10ce55510c6326",
+        "skills/phoenix-ui/scripts/VERSION": "8a3dad16d348c163566a456fcf650d85d7aeeda5e53d01ee1fa8dc15212915a7",
         "skills/phoenix-ui/scripts/command-metadata.json": "af2d990e5b73b8f7ff5375519cf03e995a399d731e9e9e815d7009b166f8ad97",
         "skills/phoenix-ui/scripts/data/catalog/composition-ingredients.json": "ce19855b842a453973bff4eab9614bcfe502092dc9b2f4238dce27038e2d15d1",
         "skills/phoenix-ui/scripts/data/catalog/composition-reviews.json": "ba44943c1d2ec8b8bdc4c1cfbb3733d5fb81f6caa2187432bba3dd50c4b95bf8",

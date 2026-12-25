@@ -1,13 +1,13 @@
 ---
 name: phoenix-ui
 description: 用于前端设计、重设计、局部优化与 live 交互；不用于后端任务、仅维护设计规范或独立 UI 验收。结合项目上下文提供设计命令和本地检测，npm 安装后使用。
-version: 0.1.3
+version: 0.1.4
 license: Apache 2.0
 metadata:
   internal: true
-  version: 0.1.3
+  version: 0.1.4
   source: skills/phoenix-ui/src
-  source_sha256: 6dd13d3a81638b92285b1dea5d43c71023b3a7d67b4809ee7afb4fc907a6b62c
+  source_sha256: 31927499ec971ae6e8c4637dce68911755700169af2c7d17b9b27ca288e89366
 ---
 
 Phoenix UI provides local design tools for any UI project, including standalone sites, applications, and embedded interfaces. Follow the target project's product truth, accepted direction, and design rules; derive platform and host constraints from that project's own context. Use the command references to create complete, accessible interfaces with a clear visual direction.

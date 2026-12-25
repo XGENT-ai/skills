@@ -247,10 +247,16 @@ fn eval(page: &mut CapturePage<'_, '_>, js: &str) -> Result<Value, String> {
         .map_err(|e| e.message)
 }
 fn scan(page: &mut CapturePage<'_, '_>, key: &str) -> Result<Value, String> {
-    let retained = eval(page, &format!("(globalThis[{key}].active?.expected||[]).filter(r=>r.pseudo).map(r=>({{index:r.index,pseudo:r.pseudo.slice(2)}}))"))?;
-    let retained = retained.as_array().ok_or("capture pseudo identities unavailable")?;
-    let pseudos = page.page.capture_pseudo_geometry(&page.world, retained).map_err(|e| e.message)?;
-    eval(page, &format!("(()=>{{globalThis[{key}].pseudos={pseudos};return globalThis[{key}].scan();}})()"))
+    let pseudos = page
+        .page
+        .capture_pseudo_geometry(&page.world, &[])
+        .map_err(|e| e.message)?;
+    eval(
+        page,
+        &format!(
+            "(()=>{{globalThis[{key}].pseudos={pseudos};return globalThis[{key}].scan();}})()"
+        ),
+    )
 }
 fn screenshot(
     page: &mut CapturePage<'_, '_>,

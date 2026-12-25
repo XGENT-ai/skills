@@ -60,7 +60,7 @@ test('a release manifest keeps the built engine fields and takes package identit
   const { releaseManifest } = await import(release);
   const engines = Object.fromEntries(['darwin-arm64', 'linux-arm64', 'linux-x64'].map(target =>
     [target, { asset: `phoenix-ui-${target}`, size: 1, sha256: 'a'.repeat(64), url: `https://download.example/${target}` }]));
-  const development = { schemaVersion: 1, distribution: 'development', toolVersion: '0.1.3', npmPackageVersion: '0.0.1', sourceCommit: 'old', sourceInputSha256: 'b'.repeat(64), bundleSha256: 'old', engines: {} };
+  const development = { schemaVersion: 1, distribution: 'development', toolVersion: '0.1.4', npmPackageVersion: '0.0.1', sourceCommit: 'old', sourceInputSha256: 'b'.repeat(64), bundleSha256: 'old', engines: {} };
   const identity = { version: '1.2.3', head: 'c'.repeat(40), tree: 'd'.repeat(40) };
   const ui = releaseManifest('phoenix-ui', development, engines, identity);
   assert.deepEqual(ui, { ...development, distribution: 'release', npmPackageVersion: '1.2.3', sourceCommit: identity.head, sourceTree: identity.tree,

@@ -2,6 +2,10 @@
 
 记录版本变更与历史开发事项；安装和使用方法见 [README.md](README.md)。以下为从 README 迁出的历史记录，不是完整发布历史。
 
+## 0.7.16
+
+- Phoenix UI 0.1.4 修复 Chrome 159 上素材截图诊断把正常的 CSS 背景图判为"无法取证"：隐藏背景图改用诊断样式表，不再改写元素的 `style`，避免 Chrome 重新下载图片。页面以 `@layer` 内的 `!important` 指定背景尺寸时，诊断仍会报告无法取证。
+
 ## 0.7.15
 
 - `xgent-skills install` 新增五个按技术栈细分的 agent：`backend-rust`、`backend-typescript`、`backend-go`、`backend-python`、`frontend-react`，各自约定必加载与按需加载的 skill（见 README 的 Agents 一节）。`dev-plan` 生成的计划会让主 agent 把编码任务交给技术栈匹配的 agent，没有匹配项时照常实施。

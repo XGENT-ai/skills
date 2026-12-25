@@ -4,7 +4,7 @@
   if(nodes.length>5000) throw Error('capture DOM exceeds 5000 elements');
   const box=el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height};};
   // Computed CSS only. Split complete top-level layers, preserving quoted URL commas.
-  const layers=value=>{
+  const split=value=>{
     const out=[];let start=0,depth=0,quote=null,escaped=false;
     for(let i=0;i<value.length;i++){
       const c=value[i];
@@ -16,10 +16,19 @@
       else if(c===','&&depth===0){out.push(value.slice(start,i).trim());start=i+1;}
     }
     if(depth||quote||escaped)return null;out.push(value.slice(start).trim());
-    if(out.length>16)return null;
-    return out.every(v=>v==='none'||/^url\("([^"\\]*)"\)$/.test(v)||(/^(repeating-)?(linear|radial|conic)-gradient\(/.test(v)&&!/(url|image-set|paint)\(/.test(v)))?out:null;
+    return out.length>16?null:out;
+  };
+  const layers=value=>{
+    const out=split(value);
+    return out?.every(v=>v==='none'||/^url\("([^"\\]*)"\)$/.test(v)||(/^(repeating-)?(linear|radial|conic)-gradient\(/.test(v)&&!/(url|image-set|paint)\(/.test(v)))?out:null;
   };
   const state={active:null,pseudos:[]};
+  // Ids inside :not() lift the rule above authored !important rules.
+  const selectorOf=el=>{
+    let path='';
+    for(let p=el;p!==document.documentElement;p=p.parentElement)path=`>:nth-child(${[...p.parentElement.children].indexOf(p)+1})${path}`;
+    return `:root${path}:not(#_#_#_#_)`;
+  };
   const computed=s=>({display:s.display,visibility:s.visibility,opacity:s.opacity,objectFit:s.objectFit,objectPosition:s.objectPosition,backgroundSize:s.backgroundSize,backgroundPosition:s.backgroundPosition});
   state.scan=()=>{
     const current=[...document.querySelectorAll('*')];
@@ -59,7 +68,8 @@
     for(const item of items){
       const {index,kind}=item,el=nodes[index];
       if(!el||el!==document.querySelectorAll('*')[index])throw Error('capture node changed');
-      if(kind!=='pseudo-background'&&!state.active.styles.has(el))state.active.styles.set(el,el.getAttribute('style'));
+      const inline=kind==='img'||(kind==='background'&&el.style.getPropertyPriority('background-size')==='important');
+      if(inline&&!state.active.styles.has(el))state.active.styles.set(el,el.getAttribute('style'));
       if(kind==='img'){
         const nw=el.naturalWidth,nh=el.naturalHeight;
         const distance=Math.ceil(Math.max(nw,nh,el.clientWidth,el.clientHeight)*Math.max(1,el.clientWidth/nw,el.clientHeight/nh)+innerWidth+innerHeight+1);
@@ -67,26 +77,29 @@
         el.style.setProperty('object-position',`${distance}px ${distance}px`,'important');
       }else{
         const pseudo=item.pseudo||'',id=index+pseudo;
-        if(!groups.has(id))groups.set(id,{index,pseudo,parts:layers(getComputedStyle(el,pseudo||null).backgroundImage),remove:new Set()});
+        if(!groups.has(id)){const s=getComputedStyle(el,pseudo||null);groups.set(id,{index,pseudo,inline,parts:layers(s.backgroundImage),sizes:split(s.backgroundSize),remove:new Set()});}
         const group=groups.get(id);
-        if(!group.parts||!Number.isInteger(item.layer)||!/^url\(/.test(group.parts[item.layer]||''))throw Error('capture background layer changed');
+        if(!group.parts||!group.sizes||!Number.isInteger(item.layer)||!/^url\(/.test(group.parts[item.layer]||''))throw Error('capture background layer changed');
         group.remove.add(item.layer);
       }
     }
     for(const group of groups.values()){
-      const image=group.parts.map((v,i)=>group.remove.has(i)?'none':v).join(', ');
+      // A zero-size layer paints nothing. Chrome 159 fetches an image again when this
+      // isolated world writes its URL, so never restate one in a rule or style attribute.
+      const size=group.parts.map((_,i)=>group.remove.has(i)?'0px 0px':group.sizes[i%group.sizes.length]).join(', ');
       const el=nodes[group.index];
       if(group.pseudo){
         const native=state.pseudos.find(r=>r.index===group.index&&r.pseudo===group.pseudo);
         if(!native?.box)throw Error('capture pseudo geometry unavailable');
-        rules.push(`${native.selector}${group.pseudo}{background-image:${image}!important}`);
-      }else el.style.setProperty('background-image',image,'important');
-      state.active.expected.push({index:group.index,pseudo:group.pseudo,image});
+        rules.push(`${native.selector}${group.pseudo}{background-size:${size}!important}`);
+      }else if(group.inline)el.style.setProperty('background-size',size,'important');
+      else rules.push(`${selectorOf(el)}{background-size:${size}!important}`);
+      state.active.expected.push({index:group.index,pseudo:group.pseudo,size});
     }
     return {dom:document.documentElement.outerHTML,layout:state.scan().layout,rules:rules.join('\n')};
   };
   state.verifySuppression=()=>{
-    for(const e of state.active?.expected||[]){if(getComputedStyle(nodes[e.index],e.pseudo||null).backgroundImage!==e.image)throw Error('capture background suppression was overridden');}
+    for(const e of state.active?.expected||[]){if(getComputedStyle(nodes[e.index],e.pseudo||null).backgroundSize!==e.size)throw Error('capture background suppression was overridden');}
     return true;
   };
   state.restore=()=>{

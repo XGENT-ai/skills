@@ -5,9 +5,9 @@ when_to_use: 用户会说「这个页面重新设计一下」「调一下这个�
 license: Apache 2.0
 metadata:
   internal: true
-  version: 0.1.3
+  version: 0.1.4
   source: skills/phoenix-ui/src
-  source_sha256: 6dd13d3a81638b92285b1dea5d43c71023b3a7d67b4809ee7afb4fc907a6b62c
+  source_sha256: 31927499ec971ae6e8c4637dce68911755700169af2c7d17b9b27ca288e89366
 ---
 
 Phoenix UI provides local design tools for any UI project, including standalone sites, applications, and embedded interfaces. Follow the target project's product truth, accepted direction, and design rules; derive platform and host constraints from that project's own context. Use the command references to create complete, accessible interfaces with a clear visual direction.

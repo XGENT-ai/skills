@@ -1953,14 +1953,24 @@ impl<'a> Page<'a> {
         // the isolated world before the bounded native layout lookup.
         let candidates = self.evaluate_value_in_world(world,
             "[...document.querySelectorAll('*')].flatMap((el,index)=>['before','after'].filter(p=>{const s=getComputedStyle(el,'::'+p);return s.backgroundImage!=='none'||s.content.includes('url(')}).map(pseudo=>({index,pseudo})))")?;
-        let mut candidates = candidates.as_array().ok_or_else(|| CdpError::new("pseudo candidates unavailable"))?.clone();
-        // Suppression can remove a pseudo's only URL. Keep its identity eligible
-        // for a fresh native geometry lookup; never reuse its previous box.
+        let mut candidates = candidates
+            .as_array()
+            .ok_or_else(|| CdpError::new("pseudo candidates unavailable"))?
+            .clone();
+        // Callers may name pseudos without image URLs that they also need measured.
         for candidate in retained {
-            if !candidates.contains(candidate) { candidates.push(candidate.clone()); }
+            if !candidates.contains(candidate) {
+                candidates.push(candidate.clone());
+            }
         }
-        if candidates.len()>256 {return Err(CdpError::new("capture pseudo image candidates exceed bound"));}
-        if candidates.is_empty() {return Ok(json!([]));}
+        if candidates.len() > 256 {
+            return Err(CdpError::new(
+                "capture pseudo image candidates exceed bound",
+            ));
+        }
+        if candidates.is_empty() {
+            return Ok(json!([]));
+        }
         let tree = self.send("DOM.getDocument", json!({"depth":-1}))?;
         let mut stack = vec![(tree["root"].clone(), String::new())];
         let mut index = 0usize;
