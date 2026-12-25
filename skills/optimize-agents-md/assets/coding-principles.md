@@ -123,6 +123,14 @@ RULE @complete_milestones:
              stop_at_findings_despite_actionable_in_scope_work,
              open_ended_hunts_for_hypothetical_or_unrelated_problems]
 
+RULE @safe_process_termination:
+  WHEN: stopping_a_process
+  PREFER: cancel_via_original_task_handle
+  MUST: ["Stop only a process started by this task or explicitly authorized by the user.",
+         "Before each signal, verify that a single positive PID still identifies the authorized process. If unsure, send nothing."]
+  MUST_NOT: [pkill, killall, process_group_signals,
+             "Kill by name or command-line pattern, even with exact or newest-match flags, or feed search results directly to kill."]
+
 RULE @temporary_resource_cleanup:
   WHEN: code_and_test_reviews_completed
   MUST: ["Inspect task-related temporary directories, Git worktrees, branches and Docker containers.",
