@@ -22,7 +22,7 @@ npx skills add XGENT-ai/skills --skill dev-plan
 
 ## 项目辅助工具（Claude Code / Codex）
 
-本仓库同时以 [`@xgent-ai/skills`](https://www.npmjs.com/package/@xgent-ai/skills) 发布到 npm,自带 `xgent-skills` 命令,可为任意项目安装 XGENT 的 Claude Code hooks(当前包含 statusline)与 agents(当前包含 `agi-agent`,需另装 `agi-mode` skill)、在项目 `.claude/settings.json` 中启用对应配置,装上随包的 [Phoenix UI](#phoenix-ui) 设计工具,并可选安装 Codex 或 Claude Code 的 goal 上下文收尾提醒。npm 发布包与仓库的 `xgent-skills install` 统一默认安装 [Phoenix Diagram](docs/phoenix-diagram.md):
+本仓库同时以 [`@xgent-ai/skills`](https://www.npmjs.com/package/@xgent-ai/skills) 发布到 npm,自带 `xgent-skills` 命令,可为任意项目安装 XGENT 的 Claude Code hooks(当前包含 statusline)与 [agents](#agents)、在项目 `.claude/settings.json` 中启用对应配置,装上随包的 [Phoenix UI](#phoenix-ui) 设计工具,并可选安装 Codex 或 Claude Code 的 goal 上下文收尾提醒。npm 发布包与仓库的 `xgent-skills install` 统一默认安装 [Phoenix Diagram](docs/phoenix-diagram.md):
 
 ```bash
 # 在目标项目根目录执行(也可显式传目录:npx @xgent-ai/skills install <dir>)
@@ -46,6 +46,21 @@ Phoenix UI 和 Phoenix Diagram skill 均由 npm 安装器随匹配引擎安装�
 安装是幂等的:hook 和 agent 文件按内容比对,只在有变化时覆盖;`settings.json` 按顶层 key 合并。`install` 在写入前统一选一次 provider,XGENT 部分和两个 Phoenix 工具都用这个结果:选中 `.claude` 时写入 hooks、settings 和 `.claude/agents/`(Claude Code 和 Cursor 都读取),选中 Codex 时写入 `.agents/agents/`。全部只读预检通过后才按 XGENT、Phoenix UI 顺序写项目;再安装 Phoenix Diagram。两个 Phoenix 工具由各自的 Rust 执行器直接覆盖写入。后段失败保留前段结果,重跑同一命令即可。Diagram 的离线安装与使用见 [docs/phoenix-diagram.md](docs/phoenix-diagram.md)。
 
 `install` 不创建或修改 `AGENTS.md`,也不询问是否安装模板。安装完成后会提示:可在 agent 对话中使用 [optimize-agents-md](skills/optimize-agents-md/SKILL.md),以 opinionated DSL(Odyssey/ODC)改良已有的 `AGENTS.md`;不喜欢这套风格可以忽略。Claude Code 用 `/optimize-agents-md`,Codex 用 `$optimize-agents-md`,由用户自行选择是否使用。
+
+### Agents
+
+`install` 会装入以下 agents。除 `phoenix-ui` 外,它们用到的 skill 需用 `npx skills add XGENT-ai/skills` 另装。缺少必加载 skill 时,`agi-agent` 会停下说明,其余 agent 继续工作并在汇报中写明。
+
+| Agent | 用途 | 必加载 skill | 按需 skill |
+| --- | --- | --- | --- |
+| `agi-agent` | `agi-mode` 运行中的委派 | `agi-mode`(由 agent 自行读取) | — |
+| `backend-rust` | Rust 后端实现 | `rust` | `sql-optimization`、`debugging` |
+| `backend-typescript` | 服务端 TypeScript 实现 | — | `sql-optimization`、`debugging` |
+| `backend-go` | Go 后端实现 | — | `sql-optimization`、`debugging` |
+| `backend-python` | Python 后端实现 | — | `sql-optimization`、`debugging` |
+| `frontend-react` | React 网页前端实现 | `react`、`modern-web-guidance` | `phoenix-ui`、`debugging` |
+
+`dev-plan` 生成的计划会让主 agent 把编码任务交给技术栈匹配的 agent。重装会覆盖同名文件,项目要自定义时请另取文件名和 `name`。
 
 ## Phoenix UI
 

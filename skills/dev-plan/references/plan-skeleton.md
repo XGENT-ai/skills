@@ -190,6 +190,13 @@ RULE @parallel_delivery:
          "共享文件单人负责，数据库、端口、浏览器等隔离或串行",
          "子 agent 返回结果、路径、验证证据与缺口，默认不另写任务文档；主 agent 审查并集成验收",
          "边界变化先回报，失败只阻塞依赖任务；结束对话前收集或停止仍在运行的任务"]
+
+RULE @specialist_agents:
+  WHEN: "当前可委派的 agent（如 .claude/agents/ 中的定义）里，有 description 覆盖任务所用语言/框架与职责的细分 agent，如 Rust 后端、React 前端；没有匹配项时本规则不适用，只按 @parallel_delivery 实施"
+  MUST: ["该类编码任务交给匹配的 agent，以用上其定义中绑定的 skill；有先后依赖的依次委派，几行内的小改由主 agent 直接完成",
+         "跨技术栈的里程碑按改动路径分给各自的 agent，共享契约先定",
+         "沿用该 agent 定义的模型设置；任务说明、文件归属、回报与集成仍按 @parallel_delivery"]
+  MUST_NOT: ["把通用或职责不符的 agent 当作匹配项", "为凑匹配新建 agent 或安装 skill"]
 ```
 
 ## 实施进度（实施期持续更新）
