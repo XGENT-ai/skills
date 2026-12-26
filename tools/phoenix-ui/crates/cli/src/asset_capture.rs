@@ -228,6 +228,12 @@ impl CapturePage<'_, '_> {
             .set_capture_stylesheet(&self.stylesheet, text)
             .map_err(|e| e.message)
     }
+    /// Resolve pending styles outside the isolated world. Chrome 159 fetches a
+    /// restyled image again when a script in that world triggers the update.
+    fn flush_style(&mut self) -> Result<(), String> {
+        self.check_budget()?;
+        self.page.layout_metrics().map(drop).map_err(|e| e.message)
+    }
     fn check_budget(&self) -> Result<(), String> {
         if self.started.elapsed() > Duration::from_secs(60) {
             Err("capture exceeded 60-second command-boundary budget".into())
@@ -694,17 +700,36 @@ fn intervene(
     {
         return Err("page changed before intervention".into());
     }
-    let suppressed = eval(page, &format!("globalThis[{key}].suppressMany({items})"));
     let intervention: Result<(Vec<u8>, Image), String> = (|| {
-        let suppressed = suppressed?;
-        page.set_stylesheet(suppressed["rules"].as_str().ok_or("capture suppression rules unavailable")?)?;
+        // Only pseudo-elements lack a style attribute, which outranks every layer.
+        let first_layer = if items
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|i| i["kind"] == "pseudo-background")
+        {
+            eval(page, &format!("globalThis[{key}].openLayer()"))?;
+            page.flush_style()?;
+            json!(page.first_cascade_layer().map_err(|e| e.message)?)
+        } else {
+            json!([])
+        };
+        let suppressed = eval(
+            page,
+            &format!("globalThis[{key}].suppressMany({items},{first_layer})"),
+        )?;
+        page.set_stylesheet(
+            suppressed["rules"]
+                .as_str()
+                .ok_or("capture suppression rules unavailable")?,
+        )?;
+        page.flush_style()?;
         eval(page, &format!("globalThis[{key}].settle()"))?;
         eval(page, &format!("globalThis[{key}].verifySuppression()"))?;
         let (without, without_pixels) = screenshot(page, r)?;
         let during = scan(page, key)?;
         if during["dom"] != suppressed["dom"]
             || during["layout"] != baseline["layout"]
-            || suppressed["layout"] != baseline["layout"]
             || during["pseudoLayout"] != baseline["pseudoLayout"]
             || during["sameNodes"] != true
             || during["runningAnimations"].as_u64().unwrap_or(1) > 0
@@ -714,10 +739,9 @@ fn intervene(
         Ok((without, without_pixels))
     })();
     let stylesheet_restore = page.set_stylesheet("");
-    eval(
-        page,
-        &format!("(()=>{{globalThis[{key}].restore();return globalThis[{key}].settle();}})()"),
-    )?;
+    eval(page, &format!("globalThis[{key}].restore()"))?;
+    page.flush_style()?;
+    eval(page, &format!("globalThis[{key}].settle()"))?;
     stylesheet_restore?;
     let result = intervention?;
     let restored_dom = scan(page, key)?;

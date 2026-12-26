@@ -1915,6 +1915,32 @@ impl<'a> Page<'a> {
         Ok(())
     }
 
+    /// Path of the main document's earliest cascade layer that a stylesheet can
+    /// name; empty when there is none. Anonymous layers cannot be reopened.
+    pub fn first_cascade_layer(&mut self) -> CdpResult<Vec<String>> {
+        let tree = self.send("DOM.getDocument", json!({"depth":1}))?;
+        let root = tree["root"]["children"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|n| n["nodeType"] == 1)
+            .ok_or_else(|| CdpError::new("document element unavailable"))?;
+        let layers = self.send("CSS.getLayersForNode", json!({"nodeId":root["nodeId"]}))?;
+        let mut layer = &layers["rootLayer"];
+        let mut path = Vec::new();
+        while let Some(first) = layer["subLayers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|l| l["name"].as_str().is_some_and(|n| !n.is_empty()))
+            .min_by_key(|l| l["order"].as_u64())
+        {
+            path.push(first["name"].as_str().unwrap_or_default().to_owned());
+            layer = first;
+        }
+        Ok(path)
+    }
+
     /// The fonts that rendered each node matching `selector`, in document
     /// order. Reads layout results, so a node must generate boxes
     /// (`visibility: hidden` does, `display: none` does not).

@@ -22,13 +22,9 @@
     const out=split(value);
     return out?.every(v=>v==='none'||/^url\("([^"\\]*)"\)$/.test(v)||(/^(repeating-)?(linear|radial|conic)-gradient\(/.test(v)&&!/(url|image-set|paint)\(/.test(v)))?out:null;
   };
-  const state={active:null,pseudos:[]};
-  // Ids inside :not() lift the rule above authored !important rules.
-  const selectorOf=el=>{
-    let path='';
-    for(let p=el;p!==document.documentElement;p=p.parentElement)path=`>:nth-child(${[...p.parentElement.children].indexOf(p)+1})${path}`;
-    return `:root${path}:not(#_#_#_#_)`;
-  };
+  const state={active:null,pseudos:[],layerSheet:null};
+  // Chromium caps the id count at 255, so no authored selector outranks this one.
+  const topSpecificity=`:not(${'#_'.repeat(255)})`;
   const computed=s=>({display:s.display,visibility:s.visibility,opacity:s.opacity,objectFit:s.objectFit,objectPosition:s.objectPosition,backgroundSize:s.backgroundSize,backgroundPosition:s.backgroundPosition});
   state.scan=()=>{
     const current=[...document.querySelectorAll('*')];
@@ -62,14 +58,18 @@
     (async()=>{await Promise.all(document.getAnimations().map(a=>a.finished));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return true;})(),
     new Promise((_,reject)=>setTimeout(()=>reject(Error('capture intervention did not settle within 1s')),1000))
   ]);
-  state.suppressMany=(items)=>{
+  // Among !important declarations the earliest cascade layer wins, so declare ours
+  // before every authored layer. Unreadable cross-origin sheets are skipped.
+  state.openLayer=()=>{
+    for(const sheet of document.styleSheets){try{sheet.insertRule(`@layer ${key};`,0);state.layerSheet=sheet;return;}catch{}}
+  };
+  state.suppressMany=(items,firstLayer)=>{
     if(state.active)throw Error('capture intervention already active');
     state.active={styles:new Map(),expected:[]};const groups=new Map(),rules=[];
     for(const item of items){
       const {index,kind}=item,el=nodes[index];
       if(!el||el!==document.querySelectorAll('*')[index])throw Error('capture node changed');
-      const inline=kind==='img'||(kind==='background'&&el.style.getPropertyPriority('background-size')==='important');
-      if(inline&&!state.active.styles.has(el))state.active.styles.set(el,el.getAttribute('style'));
+      if(kind!=='pseudo-background'&&!state.active.styles.has(el))state.active.styles.set(el,el.getAttribute('style'));
       if(kind==='img'){
         const nw=el.naturalWidth,nh=el.naturalHeight;
         const distance=Math.ceil(Math.max(nw,nh,el.clientWidth,el.clientHeight)*Math.max(1,el.clientWidth/nw,el.clientHeight/nh)+innerWidth+innerHeight+1);
@@ -77,32 +77,32 @@
         el.style.setProperty('object-position',`${distance}px ${distance}px`,'important');
       }else{
         const pseudo=item.pseudo||'',id=index+pseudo;
-        if(!groups.has(id)){const s=getComputedStyle(el,pseudo||null);groups.set(id,{index,pseudo,inline,parts:layers(s.backgroundImage),sizes:split(s.backgroundSize),remove:new Set()});}
+        if(!groups.has(id)){const s=getComputedStyle(el,pseudo||null);groups.set(id,{index,pseudo,parts:layers(s.backgroundImage),sizes:split(s.backgroundSize),remove:new Set()});}
         const group=groups.get(id);
         if(!group.parts||!group.sizes||!Number.isInteger(item.layer)||!/^url\(/.test(group.parts[item.layer]||''))throw Error('capture background layer changed');
         group.remove.add(item.layer);
       }
     }
     for(const group of groups.values()){
-      // A zero-size layer paints nothing. Chrome 159 fetches an image again when this
-      // isolated world writes its URL, so never restate one in a rule or style attribute.
+      // A zero-size layer paints nothing and keeps its image referenced.
       const size=group.parts.map((_,i)=>group.remove.has(i)?'0px 0px':group.sizes[i%group.sizes.length]).join(', ');
       const el=nodes[group.index];
       if(group.pseudo){
         const native=state.pseudos.find(r=>r.index===group.index&&r.pseudo===group.pseudo);
         if(!native?.box)throw Error('capture pseudo geometry unavailable');
-        rules.push(`${native.selector}${group.pseudo}{background-size:${size}!important}`);
-      }else if(group.inline)el.style.setProperty('background-size',size,'important');
-      else rules.push(`${selectorOf(el)}{background-size:${size}!important}`);
+        rules.push(`${native.selector}${topSpecificity}${group.pseudo}{background-size:${size}!important}`);
+      }else el.style.setProperty('background-size',size,'important');
       state.active.expected.push({index:group.index,pseudo:group.pseudo,size});
     }
-    return {dom:document.documentElement.outerHTML,layout:state.scan().layout,rules:rules.join('\n')};
+    const css=rules.join('\n'),layer=firstLayer.map(name=>CSS.escape(name)).join('.');
+    return {dom:document.documentElement.outerHTML,rules:css&&layer?`@layer ${layer}{${css}}`:css};
   };
   state.verifySuppression=()=>{
     for(const e of state.active?.expected||[]){if(getComputedStyle(nodes[e.index],e.pseudo||null).backgroundSize!==e.size)throw Error('capture background suppression was overridden');}
     return true;
   };
   state.restore=()=>{
+    state.layerSheet?.deleteRule(0);state.layerSheet=null;
     if(state.active){for(const [el,style] of state.active.styles)style===null?el.removeAttribute('style'):el.setAttribute('style',style);state.active=null;}
   };
   Object.defineProperty(globalThis,key,{value:state,configurable:true});

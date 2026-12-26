@@ -57,6 +57,12 @@ fn native_capture_distinguishes_paint_from_file_presence() {
                     "<div id=art style='width:80px;height:80px;background-image:url(/art.png),url(/art.png);background-size:cover'></div>"
                 } else if mode == "decoration" {
                     "<img id='art' width='80' height='80' src='/transparent.png' style='background:red;box-shadow:0 0 4px blue'>"
+                } else if mode == "background-inline-important" {
+                    "<div id='art' style='width:80px;height:80px;background:url(/art.png) center/cover !important'></div>"
+                } else if mode == "background-layered" {
+                    "<style>@layer base,utilities;@layer utilities{#art{background:url(/art.png) center/cover!important}}</style><div id='art' style='width:80px;height:80px'></div>"
+                } else if mode == "image-own-background" {
+                    "<img id='art' width='80' height='80' src='/art.png' style='background:url(/transparent.png);object-position:0 0!important'>"
                 } else if mode == "background" || mode == "background-important" {
                     "<div id='art' style='width:80px;height:80px;background:url(/art.png) center/cover'></div>"
                 } else if mode == "wrong" || mode == "footer-trap" {
@@ -74,6 +80,8 @@ fn native_capture_distinguishes_paint_from_file_presence() {
                 let extra = match mode {
                     "many-text-pseudos" => "<div id=text-only style='position:absolute;top:500px'></div><style>.marker::before,.marker::after{content:'x'}</style><script>for(let i=0;i<300;i++){const el=document.createElement('span');el.className='marker';document.querySelector('#text-only').append(el)}</script>",
                     "background-important" => "<style>#art#art{background-size:cover!important}</style>",
+                    "pseudo-layered" => "<style>@layer base{@layer reset,theme;}@layer utilities{#art::before{background-size:cover!important}}</style>",
+                    "pseudo-anonymous-layer" => "<style>@layer{#art::before{background-size:cover!important}}</style>",
                     "pseudo-specificity" => "<style>#art#art#art::before{background-size:cover!important}</style>",
                     "pseudo-mutating" => "<script>setInterval(()=>{if(getComputedStyle(document.querySelector('#art'),'::before').backgroundSize.includes('0px'))document.body.dataset.touched='yes'},0)</script>",
                     "pseudo-neighbor" => {
@@ -157,6 +165,9 @@ fn native_capture_distinguishes_paint_from_file_presence() {
         "wrong",
         "background",
         "background-important",
+        "background-inline-important",
+        "background-layered",
+        "image-own-background",
         "footer-trap",
         "canvas",
         "pseudo-neighbor",
@@ -165,6 +176,8 @@ fn native_capture_distinguishes_paint_from_file_presence() {
         "pseudo-hidden",
         "pseudo-covered",
         "pseudo-specificity",
+        "pseudo-layered",
+        "pseudo-anonymous-layer",
         "pseudo-mutating",
         "layered-duplicate",
         "canvas-cover",
@@ -238,7 +251,6 @@ fn native_capture_distinguishes_paint_from_file_presence() {
             "closed-shadow",
             "canvas",
             "mutating",
-            "pseudo-specificity",
             "pseudo-mutating",
             "ambiguous",
             "animated",
