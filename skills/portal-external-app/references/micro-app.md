@@ -19,6 +19,8 @@
 
 ## 新建一个 micro App 前端的最小闭环
 
+目标仓已有前端时不走本节，按[改造已有项目](existing-app-conversion.md)在原有前端上接入。
+
 1. 在 App 自己的仓库新建 Vite + React 前端，配置固定空闲端口并开启 `strictPort`，避免自动换端口后加载错应用。
 2. 安装下述公开分发的 SDK/UI 包，按本地 [SDK 参考](sdk-reference.md) 接入握手与路由。
 3. 先在 App 内做完整导航（见下文设计红线），再在自己的 `app.manifest.json` 声明可选的顶级快捷方式 `navItems` 以及 `scopes` / `aclManifest` / `dashboardWidgets`（顶层数组，见 [Widget 契约](open-api-and-extensions.md#3-dashboard-widget应用动态)）；租户管理员不能代填开发者声明。
@@ -66,6 +68,8 @@ skill 的「第 0 步」。仓里还没有 `.xgent-registry.env` ⇒ 停下，�
 
 ## 设计红线（平台一致性）
 
+改造已有项目时，导航形式、组件和页宽先沿用原产品，本节如何适用见[改造已有项目](existing-app-conversion.md#2-门户要求改的部分)。
+
 - **App 内自带完整导航，不依赖 `navItems`**：`navItems` 是租户管理员在「应用配置 → 顶部导航」里逐项决定是否加进门户左侧导航的快捷方式。安装后默认全部关闭，是否开启、开启哪几项由各租户决定。用户从应用中心、启动器或收藏进入时，宿主只打开 App 首页（`init.route` 为空）；App 若没有自己的侧栏或顶栏，其余页面就没有入口。因此：
   1. 所有面向用户的页面都要能从 App 首页，经 App 自己的导航或页内链接到达。
   2. `navItems` 只挑少数值得置顶的高频入口，`path` 指向 App 内已有的路由。每项还要被 `aclManifest` 某个页面的 `navItemId` 指向才会进侧栏；没有 `aclManifest` 的 App，租户启用了也不会显示。
@@ -75,7 +79,7 @@ skill 的「第 0 步」。仓里还没有 `.xgent-registry.env` ⇒ 停下，�
 - **配置走门户管理页，业务管理留在应用内**：全平台可热改的参数做平台级管理页、每租户不同的做租户级管理页，都在清单 `adminPages` 里声明，由门户嵌进应用市场编辑页 / 租户应用配置，不挂进你自己的导航。要列表、增删条目、看业务数据或审核发布的管理功能，做成应用内导航的管理分组，按身份显示：租户级用 `aclManifest` 授权，平台级由后端启动接口按自省 `isPlatformAdmin` 返回权限。判据和实现见 [配置分层](config-placement.md#管理员入口配置走管理页业务管理走应用内)。**不自建**审计页（写 `POST /api/v1/audit`），例外见[受限读者的访问与活动记录](open-api-and-extensions.md#受限读者的访问与活动记录)。
 - **不做**「同步通讯录」：成员选择一律用 `@xgent/portal-ui` 的 `UserPicker` 按需 curated。
 - 列表页服务端分页，复用 `Page<T>` 契约与现有 helpers。
-- 复用 `@xgent/portal-ui` 已有组件再造新轮子。输入相关的三个子路径无其他依赖，可单独引入：
+- 新增界面优先复用 `@xgent/portal-ui` 已有组件，不重复造轮子。输入相关的三个子路径无其他依赖，可单独引入：
   - `@xgent/portal-ui/keyboard`：`isEnterKey` / `onEnterKey`，避免中文输入法确认候选词的那次回车触发提交。
   - `@xgent/portal-ui/input`：`ComposingInput` / `ComposingTextarea`，组字期间不触发 `onChange`，防抖搜索或逐键规整的受控输入框用它。
   - `@xgent/portal-ui/dict-name`：`resolveDictName(row, locale, init.localeOrder)` 解析字典行的显示名，不自己写语言回退。

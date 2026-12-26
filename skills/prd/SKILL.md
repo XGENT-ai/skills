@@ -163,6 +163,20 @@ RULE @authoring_gate:
 
 1. **SPMS 查重**(写库红线):逐条 R# 跑 `pms_search(keyword)`(跨需求/Issue/用例,**上限 50 条**,用具体词别用泛词)+ `requirement_list(projectId)` 翻页看全量。命中已有需求 → 改成 `requirement_update` 补充,而不是新建一条并行的。文档模式仍核对已有 PRD/代码,未执行的 SPMS 查重明确标未核实,不得宣称「SPMS 无同类」。
 2. **现状核对**:这个能力是不是已经有了?读宿主 repo 的代码、`CLAUDE.md`、领域词汇/相关决策记录(若有)、文档目录(接入指引与既有 PRD)、历史开发计划、memory 索引。**发现需求与现实冲突(用户以为存在的能力其实没有,或以为没有的其实已经有),或用户用词与既有领域语言/决策约束冲突——如实呈现,把事实与需要拍板的产品决策分开,不要顺着错误假设写下去。**
+   改造已有产品（接入平台、迁移或换运行形态）时按下列规则盘点：
+
+```formal
+RULE @existing_product_baseline:
+  WHEN: "需求是把已有产品接入平台、迁移或换运行形态，且用户未要求重做"
+  MUST: ["已有功能、操作路径与界面默认原样保留；在骨架 §2.5 锁定基准 commit 或版本，沿真实导航、路由、设置与主要操作盘点到用户任务，逐项写明保留及需求落点",
+         "只有平台明确接管或不允许的、用户明确要改或不要的进例外清单，逐项写去向与依据；归不进任何一行的列给用户决定",
+         "重写用户看到的视图或操作流程也算例外，须写明具体限制并经用户确认；用户要求重做的页面只限该页",
+         "保留项的验收写成与基准版本同一任务结果一致；分期使某项暂不可用时，写明恢复到基准水平的期次",
+         "六维推演得到的改进单列提案，用户采纳后才成为需求"]
+  MUST_NOT: ["用「保留有用的功能」「沿用主要能力」等无法逐项核对的说法代替清单",
+             "把已有功能写成新建、增强机会或可选项，或在未告知用户时略去"]
+```
+
 3. 结论落一张表,每条 R# 只有四种下场:
 
 ```
@@ -278,7 +292,7 @@ REVIEW:
   CHECK: [@product_boundary, @uat_boundary, @agent_acceptance, @full_capability_scope,
           @input_boundary, @global_consensus, @product_quality, @document_mode, @project_anchor,
           @domain_context, @project_write, @demand_units, @decision_frontier,
-          @facts_and_language, @authoring_gate, @scope_decisions, @requirement_authoring,
+          @facts_and_language, @existing_product_baseline, @authoring_gate, @scope_decisions, @requirement_authoring,
           @acceptance_contract, @traceability, @phase_delivery, @phase_budget,
           @spms_guard, @cross_phase_acceptance, @downstream_handoff, @final_reply]
   ALSO: ["R1…Rn 各有新建/更新/已可用/显式排除去向；不存在被吞诉求",

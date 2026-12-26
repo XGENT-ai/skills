@@ -1,7 +1,7 @@
 ---
 name: review-code
-argument-hint: "[开发计划] [未提交/commit/A..B/基准分支] [上轮报告] [复审/完整评审] [问题ID/文件范围] [报告路径] [仅聊天]"
-description: 用于评审代码 diff、提交、分支差异或开发计划登记的提交及修复复审；不用于单独评审计划、全仓普查或直接修复。核对旧问题、新增回归与计划完成闭环，落盘报告并判定是否需修改。
+argument-hint: "[plan] [uncommitted/commit/A..B/base branch] [prior report] [recheck/full review] [issue IDs/file scope] [report path] [chat only]"
+description: "Review code diffs, commits, branch ranges or a plan's registered commits, and recheck fixes; not for plan-only review, repo-wide audits or direct repair. Verify prior issues, regressions and plan completion; save a report with a clear verdict."
 disable-model-invocation: true
 ---
 
@@ -219,6 +219,18 @@ RULE @new_finding_admission:
              intentional_behavior_change_alone_as_bug]
   # 旧问题按复审表独立核对。@change_burden 的问题没有失败输入，以其不必要性依据代替。
 
+RULE @existing_capability_regression:
+  WHEN: "所审变更把已有产品接入平台、迁移或换运行形态，或计划含已有功能去留表"
+  MUST: ["从基线列出被删除、不再渲染或被新模块取代的用户功能与主要视图，逐项核对依据：去留表、PRD 例外、平台约束或用户确认",
+         "计划写保留的，从新入口追到实际渲染的组件，确认现有视图仍在使用",
+         "确有依据的替换，对照旧实现核对操作、状态、批量与恢复能力是否仍在",
+         "无依据的删除或重写、替代版缺少旧版能力，按受影响的用户任务定级；修复方向优先为恢复基线实现，只替换受限的依赖",
+         "旧实现可从基线读到时引用其具体位置，说明用户原来能做什么、现在不能做什么"]
+  MUST_NOT: ["以新实现可用、测试通过、共享了图标或工具函数，或符合计划的笼统描述认定已保留",
+             "把没有用户依据的功能减少当作有意变更放过",
+             "凭源码判断视觉优劣；画面对比交 review-ui",
+             "要求恢复已确认删除或平台已接管的功能"]
+
 RULE @fr_before_nfr:
   MUST: [functional_correctness_and_promised_behavior_before_nfr,
          "用户或计划未明确要求的性能、资源、可用性、可观测性、可维护性等 NFR 按常规工程判断：真实规模下有可证实后果、且有开销相近的更优写法时按一般缺陷定级",
@@ -340,7 +352,7 @@ OUTPUT:
   verdict_source: references/report-contract.md
 
 REVIEW:
-  CHECK: [@new_finding_admission, @fr_before_nfr, @change_burden, @evidence_ownership, @plan_completion_gate, @recheck_coverage, @snapshot_consistency,
+  CHECK: [@new_finding_admission, @existing_capability_regression, @fr_before_nfr, @change_burden, @evidence_ownership, @plan_completion_gate, @recheck_coverage, @snapshot_consistency,
           @complete_report, @report_persistence, @execution_status]
   ALSO: [coverage_disclosure, evidence_traceability, actual_report_links]
   EXPOSE: on_issue

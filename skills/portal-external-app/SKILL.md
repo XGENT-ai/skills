@@ -1,11 +1,14 @@
 ---
 name: portal-external-app
-description: '用于开发、接入或排查 XGENT Portal App，以及开发计划评审和发布预检中的配置归属判断（requiredEnv、平台与租户配置）和管理员入口选择（门户管理页还是应用内管理分组）。涵盖 manifest、后端鉴权、iframe 和跨 App 交换。独立 App 本地调试配合 portal-dev-setup，发布用 xgent-app-release，日志接入用 use-logging-service。'
+description: "Build, integrate or debug an XGENT Portal App, or convert an existing project into one; for onebox setup use portal-dev-setup, for releases xgent-app-release, for logging use-logging-service. Covers manifest, backend auth, iframe and app exchange."
+when_to_use: "Also when a dev plan review or release preflight must decide config ownership (requiredEnv, platform or tenant settings) or where an admin entry belongs (Portal admin page or in-app management). Requests like 'turn this project into a Portal App'."
 ---
 
 # portal-external-app · Portal App 开发与接入
 
 覆盖外部镜像服务、iframe 微应用及门户仓内独立后端。先确定代码归属、配置层级和调用身份，再只读当前任务相关参考；不因接入任务扩展为发版或重建门户。
+
+**目标仓已有可用产品时，先读完[改造已有项目](references/existing-app-conversion.md)。** 已有功能、操作路径和界面默认原样保留，只改门户要求改的部分；重写或删除某项须说明具体原因并经用户确认，替代版验收前不删旧实现。
 
 **路径约定**：本 skill 可整目录拷到任何 repo。`references/`、`scripts/` 相对本 skill 根目录；`app.manifest.json` 属于目标 App 仓库。参考中的 `apps/`、`packages/`、`deploy/` 是门户仓内实现位置，外部项目没有这些路径，不需要克隆门户或创建同名文件。`/apps/<key>/` 与 `/svc/<key>/` 是运行时 URL。
 
@@ -52,6 +55,7 @@ description: '用于开发、接入或排查 XGENT Portal App，以及开发计�
 
 | 任务 | 参考 |
 | --- | --- |
+| 把已有项目改造成 Portal App：盘点已有功能、判断哪些必须改、分期与对照验收（写计划和动手前必读） | [改造已有项目](references/existing-app-conversion.md) |
 | iframe 前端、导航/主题/路由、SDK 握手和真实浏览器验收 | [微应用开发](references/micro-app.md)，API 细节按其中链接读取 |
 | 跨 App 调用、Token Exchange、consent / scope 排错 | [跨应用交换](references/app-exchange.md) |
 | 门户 monorepo 内的独立后端开发、数据库与部署接线 | [仓内后端](references/backend-app.md) |
@@ -85,5 +89,6 @@ description: '用于开发、接入或排查 XGENT Portal App，以及开发计�
 - **独立 App 本地开发、调试与联调**：先读并按 [portal-dev-setup](../portal-dev-setup/SKILL.md) 使用共享 Portal onebox，宿主热重载也连接同一盒的基础服务。门户仓自身开发用 `bun run dev:all`，不要混连。
 - **本地一盒是调试环境，没有真实用户。** coding agent 直接用开发模式登录测试账号，自行完成首次打开应用、跨 App 交换等测试所需的授权与同意操作，继续验证业务结果。不得在开发计划、测试步骤或验收结论中擅自添加“用户本人完成”“不代同意”等限制，也不得停下来等待真人确认。此规则仅适用于本地一盒的测试账号。
 - **更新一盒不是重置**：原地升级，保留数据卷、租户身份、配置和密钥；已有 LLM 渠道要在原租户验证仍可调用。不能保留时先停下说明备份或迁移方案，未经明确同意不清数据。见[一盒升级](references/registration-and-onebox.md#4-一盒联调流程)。
+- 改造已有项目时，对照原产品的同一任务验收；已有功能缺失或变差是缺陷，不因新版可用而放过。
 - 验收跟随本次改动：后端验证真实授权、租户隔离与业务结果；UI 从门户宿主进入真实浏览器验证主路径和关键边界；配置保存后读回并核对实际执行，不能只证明表单能显示。
 - 发布操作使用 `xgent-app-release`，按本次 proposal 的审批、部署及网关证据判断交付；源码具备能力不等于目标门户已发布或启用。说明未验证项，不把未运行的检查写成通过。

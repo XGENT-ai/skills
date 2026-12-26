@@ -144,6 +144,11 @@ RULE @plan_goal_sources:
          follow_requirement_source_to_prd_ui_requirements_and_uat,
          read_designs_linked_by_plan_or_prd]
 
+RULE @existing_product_target:
+  WHEN: "所验界面来自把已有产品接入平台、迁移或换运行形态，且用户未要求重做"
+  MUST: "按目标包合同「改造已有产品」取原版同一任务画面作期望；取不到时相关单元判需补证"
+  MUST_NOT: "用改造后的界面或新写的规范反推原版期望"
+
 RULE @single_acceptance:
   WHEN: only_url_or_route_and_target_image_provided
   MUST: single_acceptance_review

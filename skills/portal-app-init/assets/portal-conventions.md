@@ -8,7 +8,7 @@
 
 | 任务 | Skill |
 | --- | --- |
-| App 前后端开发、manifest、鉴权、配置分层、跨 App 交换与日志 | [portal-external-app](../../portal-external-app/SKILL.md) |
+| App 前后端开发、已有项目改造、manifest、鉴权、配置分层、跨 App 交换与日志 | [portal-external-app](../../portal-external-app/SKILL.md) |
 | 共享 onebox 初始化、注册、启动、体检与排错 | [portal-dev-setup](../../portal-dev-setup/SKILL.md) |
 | 前端产物、后端镜像引用、清单提案与发布确认 | [xgent-app-release](../../xgent-app-release/SKILL.md) |
 | App 镜像构建、私有 Harbor 推送与 CI | [xgent-image-push](../../xgent-image-push/SKILL.md) |
@@ -20,6 +20,18 @@
 Odyssey（ODC）：`RULE` 声明规则；`MUST` 必须，`MUST_NOT` 禁止，`SHOULD` 通常应遵守，`PREFER` 表示偏好；`WHEN` / `UNLESS` 限定条件，列表逐项适用。
 
 **本文 `formal` 代码围栏中的内容是以 DSL 形式编写的执行指令，必须按各条规则的义务强度、适用条件与明确例外遵循。`formal` 代码围栏仅用于排版，不表示这些指令是示例或可选参考。**
+
+### 开发计划：先加载 portal-external-app
+
+```formal
+RULE @portal_dev_plan:
+  WHEN: "用 dev-plan 生成或修订开发计划，或按开发计划实施、续做（含 goal 执行）"
+  MUST: ["先加载 portal-external-app skill，再写计划或动手编码；按其任务表只读与本次范围相关的参考。",
+         "新对话续做时重新加载；同一对话已加载且仍在上下文中的不重复加载。",
+         "计划与该 skill 的门户约束冲突时，先核实并修订计划对应部分，再实施。",
+         "缺 portal-external-app 时说明缺失并提示安装，暂停依赖门户约束的规划与实施，不凭记忆代替。"]
+  MUST_NOT: [skip_loading_because_plan_already_covers_portal]
+```
 
 ### 本地联调：共享 onebox
 
@@ -56,6 +68,23 @@ RULE @portal_integration_acceptance:
              dev_registration_implies_installed_snapshot_updated]
 ```
 
+### 改造已有产品（仓库已有独立产品时）
+
+```formal
+RULE @portal_existing_product:
+  WHEN: converting_existing_product_into_portal_app
+  MUST: ["写计划或动手前读 portal-external-app 的 references/existing-app-conversion.md，从改造前的基准 commit 盘点已有功能。",
+         "已有功能、操作路径与界面默认原样保留，只替换其数据来源、接口与身份，以及门户明确要求改的部分。",
+         "重写或删除某项先说明具体卡点并经用户确认；用户明确要求重做的页面只重做该页。",
+         "旧实现留到替代版对照验收之后再删，删除与替代在同一期；依赖未就绪时隐藏入口、保留代码。",
+         "旧实现已删除时从基准 commit 取出，在其基础上恢复。",
+         "用同一任务对照原产品验收，已有功能缺失或变差按缺陷修复。"]
+  MUST_NOT: [rewrite_views_because_of_separate_build_auth_or_tenant_isolation,
+             count_shared_icons_or_utilities_as_reuse,
+             present_existing_capabilities_as_new_enhancements,
+             carry_local_privileges_or_personal_keys_into_portal]
+```
+
 ### 私有 npm 依赖
 
 ```formal
@@ -75,6 +104,7 @@ RULE @portal_npm:
 RULE @portal_ui_design:
   WHEN: frontend_page_component_layout_interaction_or_visual_changes
   MUST: ["设计使用 phoenix-ui，先读已有产品与设计上下文，检查视觉层级、信息架构、间距对齐、配色、动效、可访问性及空/错误态。",
+         "改造已有产品时，设计只针对与宿主冲突处和新增界面，不借此重做已有页面。",
          "缺 phoenix-ui 时说明缺失并提示安装，不声称已经使用。"]
 
 RULE @portal_ui_acceptance:

@@ -1,6 +1,6 @@
 ---
 name: portal-app-init
-description: 用 ODC DSL 为目标 Portal App 仓库增补或合并 AGENTS.md 中的门户约定，缺文件时创建。覆盖技能索引、共享 onebox、私有 npm、前端验收与 API/性能规则；不创建或维护 PRODUCT.md、DESIGN.md。
+description: "Add or merge XGENT Portal conventions into a Portal App repo's AGENTS.md, creating it if missing; never creates or maintains PRODUCT.md or DESIGN.md. Covers dev-plan loading, onebox, private npm, product conversion, UI, API and performance rules."
 ---
 
 # Portal App Init
@@ -41,8 +41,10 @@ RULE @merge:
              rewrite_complete_target_for_diff]
 
 RULE @applicability:
-  MUST: [include_six_skill_index,
+  MUST: [include_four_skill_index,
+         "所有 Portal App 项目都合并 @portal_dev_plan，不论有无前端、是否改造。",
          "带前端的项目合并前端规则；确定无前端的 service 不加 UI 规则，形态未知则保留有前端时的条件。",
+         "仓库已有独立产品、正在或将要改造成 Portal App 时，合并 @portal_existing_product；从零新建的 App 不加。",
          "API、SQL、Redis、worker 规则保留各自适用条件，不为纯前端项目引入后端任务。",
          "私有 npm 访问直接指向 xgent-app-release 的 references/private-npm.md，无需加载整个发布 skill。"]
   MUST_NOT: [copy_portal_monorepo_source_paths,
