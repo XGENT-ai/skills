@@ -98,7 +98,7 @@ RULE @live_uncertainty:
     Reuse a completed real full run that covers the same path; do not add a smoke
     check for that path. Add further checks only for a newly observed concrete failure.
     Scope required acceptance up front from the current execution basis; this default
-    does not waive explicit acceptance requirements or authorize extra checks at milestones.
+    does not waive explicit acceptance requirements.
 
 RULE @automated_test_scope:
   MUST: automated_tests_assert_outcomes_produced_by_deterministic_code
@@ -116,6 +116,7 @@ RULE @complete_milestones:
          working_first_correct_before_delivery,
          treat_forward_progress_as_part_of_delivery,
          verification_at_each_stage_follows_live_uncertainty,
+         "When a development plan has multiple milestones, do not run broad regression at individual milestones; defer any required broad regression to final acceptance.",
          measure_progress_by_complete_usable_deliverables]
   MUST_NOT: [stall_unfinished_functionality_with_excessive_defensive_work,
              repeated_stops_after_fragmentary_changes,
