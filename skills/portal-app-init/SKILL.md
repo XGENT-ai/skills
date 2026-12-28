@@ -33,6 +33,7 @@ RULE @merge:
   MUST: [read_portal_conventions_material,
          create_agents_md_when_missing,
          "已有 AGENTS.md 时逐项比较语义：保留有效规则，原位合并重复项，只补缺失约定。",
+         "目标中的 Portal 约定（同名 RULE 或同义条目）若是素材旧版说法，原位替换为素材现文，不与旧说法并存；项目自有事实与本地例外仍保留。",
          preserve_project_facts_commands_and_local_exceptions,
          "仅将本次新增或合并的 Portal 约定写成 ODC，不借机重写无关编码原则。",
          "实质冲突按当前用户指令与适用范围处理；无法判定时只询问冲突项，继续无冲突部分。"]

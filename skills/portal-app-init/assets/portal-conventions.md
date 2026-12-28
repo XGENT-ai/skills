@@ -52,17 +52,17 @@ RULE @portal_local_development:
 
 RULE @portal_local_database:
   WHEN: local_development_requires_app_database
-  MUST: ["按本仓配置核对 onebox 中所需 App 库，创建或迁移前确认目标；onebox 不自动创建每个出仓 App 的库。",
-         "onebox 没有部署控制器；换入带新迁移的 App 镜像后，按本仓迁移入口显式执行。"]
+  MUST: ["按本仓配置核对 onebox 中所需 App 库，创建或迁移前确认目标；onebox.sh add <key> 会建 xgent-<key> 库（已存在则跳过），不经 add 接入时自行核对并建库。",
+         "onebox 没有部署控制器。清单有 deployDescriptor.migrateArgs 时，add 会在启动后端前执行迁移，但失败只告警、仍会起容器，须核对迁移输出；其他情况换入带新迁移的镜像后，按本仓迁移入口显式执行。"]
   MUST_NOT: health_green_implies_schema_current
 
 RULE @portal_integration_acceptance:
   WHEN: portal_app_integration_or_local_verification
   MUST: ["本地 iframe 握手、TDT、consent 与服务反代必须接真实共享 onebox 验证。",
-         "注册先于反代启动；有市场卡片的 App 先确认演示租户市场中可见，再检查安装、授权、宿主入口与服务路由。",
+         "注册后由 gateway-publisher 在数秒内发布 /svc 路由，不需要重启反代，也不能手工 reload；有市场卡片的 App 先确认演示租户市场中可见，再检查安装、授权、宿主入口与服务路由。",
          "404/502 先运行 onebox doctor，按 portal-dev-setup 排查注册、反代与后端。",
          "navItems、helpEntry 等安装期快照变更后，经租户管理员市场更新入口同步已安装 App，再验宿主行为。",
-         "将首次同意屏的授权并打开纳入走查；onebox 无部署控制器，任务停在 deploying 时以实际宿主链路判断可用性。",
+         "将首次同意屏的授权并打开纳入走查；onebox 不排部署任务，部署状态停在 not_deployed（旧镜像留下的记录为 deploying）属正常，以实际宿主链路判断可用性。",
          "有本仓 onebox 冒烟入口时运行，再从宿主验证实际功能；无前端服务验证真实授权与服务路由。"]
   MUST_NOT: [frontend_dev_server_proves_portal_integration,
              dev_registration_implies_installed_snapshot_updated]
