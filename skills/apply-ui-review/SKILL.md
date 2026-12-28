@@ -186,6 +186,17 @@ RULE @repair_scope:
   MUST_NOT: expand_into_api_data_contract_or_plan_scope_without_decision
   # 修复需要改接口、数据契约或计划范围时，记「待决定」，不擅自扩大。
 
+RULE @logic_change_check:
+  WHEN: "修复动到逻辑：状态与数据处理、请求、权限、校验、交互行为或共享组件接口"
+  MUST: |
+    在记录中逐项标明「动到逻辑」及影响范围，供后续判断是否需要代码复审。
+    提交前派一个没有参与修复的新 agent 只读检查一次这部分 diff：原来能用的操作、状态、
+    时序和失败处理有没有被改坏。核实后当场修完并重跑受影响检查，不再派第二次；
+    无法派出 agent 时自己按同样问题重读 diff 并注明。
+    影响计划的某条验收路径时，在真实后端重走该路径。
+  MUST_NOT: present_this_check_as_independent_acceptance
+  # 只改样式、文案或布局时不需要这项检查，记录写明「未动到逻辑」。
+
 RULE @regression_repair:
   MUST: "报告判为回归的差距：先用上一轮以来的 diff 找出是哪个改动引入的，修正它"
   MUST_NOT: trade_one_regression_for_another

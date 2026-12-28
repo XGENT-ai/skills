@@ -47,12 +47,21 @@ RULE @design_first:
 
 RULE @unaided_usability:
   MUST: |
-    验收目标用户能否靠界面做对，不只验收知道步骤的人能否做完。按目标用户已有知识，
+    验收目标用户能否靠界面做对，不只验收知道步骤的人能否做完。计划有验收路径时，
+    以这些路径为待评任务，单元覆盖它们经过的界面。按目标用户已有知识，
     从范围内的真实起点检查发现入口、理解选择与后果、确认结果和出错恢复。
     待评任务由主 agent 实走或复用有效操作证据，独立评审按 judge.md 先看画面再核对记录，
     不依赖可选走查。对易混淆的入口，检查用户能否从名称和上下文预判各自结果，而非试错。
     已证实足以误导关键决策或造成明显困难的设计问题至少 P1；必要证据不足判需补证。
   MUST_NOT: [script_success_as_usability_proof, agent_walk_as_human_test]
+
+RULE @functional_evidence:
+  MUST: |
+    任务能否真正办成，引用计划收口的走查记录或代码评审的重走结果，不在本轮重复证明。
+    真实授权、跨账号或跨租户写入等功能证据缺口列入报告并移交 review-code，不因此判本轮需补证。
+    没有这类记录时，主 agent 在真实后端把主任务走通一次；走不通的至少 P1。
+    拦截或替换响应只用于到达加载、空、错误等难以触发的状态，不能证明任务可用。
+  MUST_NOT: replaced_responses_as_proof_task_works
 
 RULE @review_boundary:
   MUST: [product_code_plan_and_historical_reports_read_only,
@@ -195,6 +204,12 @@ RULE @capture_coverage:
          map_each_requirement_to_evidence_or_explicit_missing_reason,
          honor_user_limited_scope_and_mark_other_cells_unreviewed]
   MUST_NOT: cherry_pick_flattering_angles_or_data
+
+RULE @evidence_before_judging:
+  MUST: |
+    派独立评审前先对照验收矩阵列出缺证项，并在本轮补齐：启动环境、准备账号与数据、
+    换采集方式。评审提出看不清或缺材料的，当轮补采后重评。只有实际尝试后仍受阻的
+    才写成需补证，不把自己能取得的证据留给下一轮。
 
 RULE @layout_evidence:
   MUST: |
@@ -343,7 +358,7 @@ OUTPUT:
   verdict_source: references/report-contract.md
 
 REVIEW:
-  CHECK: [@actual_effects_only, @design_first, @unaided_usability, @tool_independence, @target_freeze,
+  CHECK: [@actual_effects_only, @design_first, @unaided_usability, @functional_evidence, @evidence_before_judging, @tool_independence, @target_freeze,
           @capture_coverage, @layout_evidence, @copy_audience, @independent_judge, @judge_integrity,
           @confirmation_judge, @round_report, @next_step_commands, @needs_evidence_next]
   ALSO: [round_continuity, evidence_traceability, id_mapping_consistency,
@@ -376,8 +391,10 @@ RULE @passed_next:
   WHEN: "验收判定为「通过验收」或「用户豁免通过」"
   MUST: |
     给最新截图，分列未关闭的 P2/P3 与不扣分建议，询问是否继续打磨；要打磨则 apply-ui-review <本报告路径> 后复审。
-    不打磨时，如本轮循环 UI 修复改了代码（登记为「UI修复」的提交或未提交改动），
-    先 review-code <计划路径> 复审这些改动；之后计划来自 PRD 时可选
+    不打磨时，如本轮循环的 UI 修复动到逻辑（状态与数据处理、请求、权限、校验、
+    交互行为或共享组件接口；修复记录逐项标明，未标明时按 diff 判断），先
+    review-code <计划路径> 复审这些改动；只改样式、文案或布局的不退回代码评审。
+    之后计划来自 PRD 时可选
     review-prd-dev-gaps <计划路径>。
 
 RULE @needs_decision_next:

@@ -77,6 +77,7 @@ WORKFLOW @apply_code_review:
        adjudicate_and_order_minimal_fixes,
        implement_fixes_preserving_user_work,
        verify_each_fix_then_run_merged_affected_checks,
+       check_whole_fix_diff_once_with_fresh_agent,
        writeback_records_and_sync_authorized_plan_changes,
        commit_per_convention_and_register_fix_sha_when_authorized,
        reread_records_check_final_diff_and_determine_next_action]
@@ -201,6 +202,14 @@ RULE @fix_ordering:
          "遵守计划的前置成果、风险门和验收安排",
          "当前任务不因一条待决项整体停下"]
 
+RULE @closure_condition:
+  WHEN: finding_confirmed_and_about_to_fix
+  MUST: ["动手前用一句话写清关闭条件：哪一类输入或状态下必须得到什么结果；报告举的例子只是其中一个",
+         "按关闭条件查同一根因的其他输入、调用方和状态，一次修完；验证时至少用一个报告没有列出的同类情况",
+         "同一问题经实际修复后复审仍未关闭：停止在原做法上加条件，先写清上次为什么没关掉，再换做法",
+         "换做法时优先简化：辅助功能（预填、猜测、自动识别等）分不清时就不做，或直接去掉；去掉的是已承诺的行为时先请用户决定"]
+  MUST_NOT: patch_only_the_reported_example
+
 RULE @preserve_user_work:
   MUST: ["保留用户原有修改，不 reset、stash 或回退到报告基线来「清理环境」",
          "改前重读受影响内容；并发修改冲突时先核对归属，只暂停相互冲突的部分",
@@ -223,6 +232,18 @@ RULE @verification_scope:
          "计划还有未通过的阶段收口时，全量回归留给该收口；没有时在记录写明未重跑的收口检查及依据",
          "读取命令及配置确认作用范围"]
   MUST_NOT: rerun_full_suite_or_whole_closure_checks_by_default
+
+RULE @fix_diff_check:
+  WHEN: "本次修复改了运行行为，合并检查已通过、尚未提交"
+  MUST: |
+    派一个没有参与修复的新 agent 只读检查一次本次修复的完整 diff，给它问题的关闭条件、
+    diff 与仓库路径。它回答三件事：每个关闭条件对同类情况是否都成立；修复新增或改变的
+    分支、状态、时序和失败处理，会不会弄坏原来能用的行为；有没有可以删掉的多余改动。
+    主 agent 核实后当场修完成立的问题，重跑受影响检查，在记录写明检查结论；不再派第二次。
+    计划有验收路径且修复影响其中某条时，重走该路径。
+    无法派出 agent 时，主 agent 按同样三个问题重读 diff，并注明不是独立检查。
+  MUST_NOT: [review_whole_plan_or_unrelated_code_again,
+             present_this_check_as_independent_acceptance]
 
 RULE @environment_gaps:
   WHEN: required_verification_needs_unauthorized_external_environments_data_or_irreversible_actions
@@ -267,7 +288,13 @@ RULE @delivery_content:
          "没有需要修改的代码时如实说明"]
   MUST_NOT: create_patches_to_show_effort
 
+RULE @recheck_not_needed:
+  WHEN: "报告已判通过验收、本次只处理剩余 P3；或报告的豁免记录写明剩余 P2 修复后不再复审"
+  MUST: ["照常修复、验证、执行 @fix_diff_check、提交并回写；最终回复说明处理结果与未再独立复审，不附复审命令",
+         "修复中发现 P0/P1，或修复影响的验收路径走不通时，告诉用户原决定的前提已变，按 @review_handback 交回复审"]
+
 RULE @review_handback:
+  UNLESS: "@recheck_not_needed 适用"
   MUST: |
     最终回复先报「可复审」或「暂不可复审」，分别说明问题处置和计划完成度。
     沿用原评审范围，除非用户另行明确复审范围；只修部分问题不等于缩小复审范围。

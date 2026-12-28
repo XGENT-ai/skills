@@ -111,10 +111,12 @@ RULE @recheck_selection:
 
 RULE @recheck_coverage:
   WHEN: repair_effect_recheck
-  MUST: [default_cover_all_previous_issues_unverified_items_and_direct_repair_regressions,
+  MUST: [default_cover_open_and_unverified_previous_items_and_direct_repair_regressions,
          honor_user_selected_ids_or_scope_and_mark_others_unreviewed,
-         recheck_each_old_issue_in_current_code,
-         inspect_repair_diff_for_newly_introduced_or_activated_defects]
+         recheck_each_open_issue_in_current_code,
+         inspect_repair_diff_for_newly_introduced_or_activated_defects,
+         "已关闭的问题只在本次改动碰到其代码、依赖或前提时重查；其余沿用关闭结论，报告用一句话写明数量与来源报告，不逐项重列",
+         "旧问题仍未关闭时，按问题的整类情况写明关闭条件，不只补一个新反例"]
   MUST_NOT: [require_old_issue_to_overlap_repair_diff,
              require_old_issue_to_be_introduced_by_current_repair,
              present_remaining_old_issue_as_new_finding]
@@ -261,7 +263,10 @@ RULE @real_use_evidence:
   MUST: ["沿用户实际入口核对本次改变的主路径：优先运行计划的场景 E2E 或真实使用验收，或按公开文档走一遍；不能运行时核对当前版本的已有证据并标明来源",
          "判断用户实际得到的结果，不只看退出码、回执或测试断言；静态推演、局部测试与真实入口证据分开记录",
          "实现记录或计划中已知的用户可见问题，既未修复也未经用户确认延期的，按本期缺陷报告",
-         "主路径的当前版本真实入口证据按 @evidence_ownership 在本轮取得；仍缺时列待核实，不判通过验收"]
+         "主路径的当前版本真实入口证据按 @evidence_ownership 在本轮取得；仍缺时列待核实，不判通过验收",
+         =>[plan_defines_acceptance_paths, "以验收路径为主路径：核对收口记录中每条都由没有参与开发的 agent 在真实后端走通、卡点已修复或经用户接受；初审亲自重走最关键的一条，其余沿用走查记录。走查后代码有改动的，只重走受影响的路径，复审同样如此"],
+         =>[acceptance_path_blocked, "按本期缺陷报告，至少 P1"],
+         "走查记录以‘设计如此’或补一句文档关闭卡点、又没有用户接受记录的，按本期缺陷报告"]
   MUST_NOT: ["以测试全过或覆盖率作为产品能用的依据",
              "把新增局部测试当作真实入口证据缺口的修复方向"]
 
@@ -352,7 +357,7 @@ OUTPUT:
   verdict_source: references/report-contract.md
 
 REVIEW:
-  CHECK: [@new_finding_admission, @existing_capability_regression, @fr_before_nfr, @change_burden, @evidence_ownership, @plan_completion_gate, @recheck_coverage, @snapshot_consistency,
+  CHECK: [@new_finding_admission, @existing_capability_regression, @fr_before_nfr, @change_burden, @evidence_ownership, @plan_completion_gate, @recheck_coverage, @p2_only_decision, @snapshot_consistency,
           @complete_report, @report_persistence, @execution_status]
   ALSO: [coverage_disclosure, evidence_traceability, actual_report_links]
   EXPOSE: on_issue
@@ -369,8 +374,20 @@ RULE @acceptance_continuation:
   MUST_NOT: automatically_start_repairs_rechecks_ui_acceptance_or_prd_gap_review
 
 RULE @needs_changes_next:
-  WHEN: "验收判定为「需要修改」"
+  WHEN: "验收判定为「需要修改」，且 @p2_only_decision 不适用"
   MUST: suggest_apply_code_review_with_current_report_then_review_code_recheck
+
+RULE @p2_only_decision:
+  WHEN: "修复效果复审判「需要修改」，没有 P0/P1、走不通的验收路径、待补证项或计划未完成项，剩余须改项全是 P2"
+  MUST: |
+    请用户决定是否继续，不默认再走一轮。逐条用一句话说明每个 P2 会让用户遇到什么，
+    给出建议，再请用户选择：
+    1. 修复后再复审：apply-code-review <本报告路径>，完成后 review-code；
+    2. 修复后自验即可，不再复审；
+    3. 本期放过，不修。
+    选 2 或 3 按 @explicit_waiver 记录；选 2 时下一步给 apply-code-review <本报告路径>。
+    有提问工具时用它提出；用户答复前判定保持「需要修改」。
+  MUST_NOT: choose_for_user
 
 RULE @passed_next:
   WHEN: "验收判定为「通过验收」或「用户豁免通过」"
@@ -380,7 +397,7 @@ RULE @passed_next:
     review-prd-dev-gaps <计划路径>；
     都不适用时说明本次代码验收完成；仅 @plan_completion_gate 覆盖且确认
     整份计划全部完成时，才说明本计划代码验收完成。仍有 P3 时，可选
-    apply-code-review <本报告路径>，处理后照常复审。
+    apply-code-review <本报告路径>，处理后自验即可，不为 P3 再开一轮复审。
 
 RULE @prd_origin:
   MUST: |
