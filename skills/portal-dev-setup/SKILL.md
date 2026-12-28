@@ -1,7 +1,7 @@
 ---
 name: portal-dev-setup
-description: '用于独立 App 在共享 Portal onebox 本地开发调试、开发模式登录、维护测试账号与数据、安装依赖 App，或启动、升级、重置和排查一盒。支持未发布、未审批的候选版；升级默认保留数据，无需门户源码。'
-when_to_use: "用户会说「本地起一套门户」「one-box 起不来」「把其他 App 装进一盒联调」「先联调再发版」时。"
+description: "Develop, debug or maintain your App in the shared local Portal onebox. Start, upgrade, reset or troubleshoot the stack, use dev login, manage test accounts and data, and install dependencies or unapproved builds. Upgrades preserve data by default."
+when_to_use: "Also when a dev plan treats local onebox App setup or updates as an external blocker. Use for pre-release integration, including unpublished builds, without Portal source code."
 ---
 
 # 门户一盒 · 在自己 repo 里起一个真实门户
@@ -12,7 +12,9 @@ iframe 托管、跨应用令牌交换。
 
 需要的一切都在这里的 `scripts/` 与 `references/`，加上一件事：**门户镜像**。
 
-**本地一盒没有专人代管。** 当前项目的 coding agent 自行维护本 App 的注册、更新、租户授权与安装、数据库迁移和测试数据。缺什么就用项目脚本或一盒管理入口定点补齐，不等门户团队或管理员代办。
+**共享的是本地一盒，应用由各项目自行维护。** 即使一盒由其他仓库初始化，本项目的 App 也没有独立的环境维护者。注册、更新、租户授权与安装、数据库迁移和测试数据都由当前项目的 coding agent 负责。
+
+**推进开发计划时，不把本 App 的维护列为外部阻塞。** 即使计划写着“等待环境维护者”，也要先核对共享一盒中本 App 的实际状态。用项目脚本或一盒管理入口定点补齐，重跑原验收，验证通过后继续推进。确有无法自行解决的前提（如缺少必需的镜像拉取凭证）时，说明具体缺口和解除条件，只暂停受影响的步骤。
 
 **本地测试账号由 coding agent 创建和维护。** 需要登录时直接按 §3 选择开发模式和对应角色，复用已有账号，缺少时自行添加测试用户并分配所需权限。不要让用户登录或提供密码。只维护本项目联调所需的账号和数据，不改其他项目的数据；此规则不适用于远端门户或生产审批。
 

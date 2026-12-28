@@ -158,7 +158,9 @@ descriptor 旧名按同值改名。带 `generate` + `renamedFrom` 时，可读 e
 
 ## 4. 一盒联调流程
 
-分工：平台交**两个门户镜像**，compose 资产由 `onebox.sh init` 从镜像里取出（`app-devkit/`、`onebox/` 等落在一盒目录）。你交
+平台提供**两个门户镜像**，不代管本地 App。当前项目按 [portal-dev-setup](../../portal-dev-setup/SKILL.md) 自行维护共享一盒中的本项目 App，即使一盒目录在其他仓库也一样。
+
+`onebox.sh init` 从镜像里取出 compose 资产（`app-devkit/`、`onebox/` 等落在一盒目录）。本项目提供
 ①manifest ②`compose.env`（本机接线：`APP_KEY`=listingKey、`APP_IMAGE`、micro 才需
 `APP_FRONTEND_DIST` **绝对路径**）③你的后端镜像（+ micro 的前端 dist）。
 **不 clone 门户、不改门户代码、不重建门户镜像。**

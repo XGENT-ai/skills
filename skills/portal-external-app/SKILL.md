@@ -8,6 +8,8 @@ when_to_use: "Also when a dev plan review or release preflight must decide confi
 
 覆盖外部镜像服务、iframe 微应用及门户仓内独立后端。先确定代码归属、配置层级和调用身份，再只读当前任务相关参考；不因接入任务扩展为发版或重建门户。
 
+**独立 App 本地开发、调试、联调，或判断一盒问题是否阻塞开发计划时，先读 [portal-dev-setup](../portal-dev-setup/SKILL.md)。** 共享一盒中的 App 由所属项目自行维护，没有独立的环境维护者。编写或评审计划时，将本 App 所需的注册、换版、租户授权与安装、迁移等视为项目任务，而非外部依赖。执行计划时，当前项目的 coding agent 自行补齐缺项并复验，不等门户团队或管理员代办。
+
 **目标仓已有可用产品时，先读完[改造已有项目](references/existing-app-conversion.md)。** 已有功能、操作路径和界面默认原样保留，只改门户要求改的部分；重写或删除某项须说明具体原因并经用户确认，替代版验收前不删旧实现。
 
 **路径约定**：本 skill 可整目录拷到任何 repo。`references/`、`scripts/` 相对本 skill 根目录；`app.manifest.json` 属于目标 App 仓库。参考中的 `apps/`、`packages/`、`deploy/` 是门户仓内实现位置，外部项目没有这些路径，不需要克隆门户或创建同名文件。`/apps/<key>/` 与 `/svc/<key>/` 是运行时 URL。
@@ -67,7 +69,7 @@ when_to_use: "Also when a dev plan review or release preflight must decide confi
 | 服务账号签票、租户策略、管理控制面与撤销 | [服务令牌](references/service-tokens.md) |
 | 实现/评审资源服务器（四道闸、SDK 鉴权缓存、health、env、认证面划界、配置面） | [集成契约](references/integration-contract.md)；鉴权缓存选型与用法见 [§3.3](references/integration-contract.md#33-app-后端鉴权缓存) |
 | 实现 `/health`、出仓迁移、发布镜像或健康检查失败（必读） | [references/health-contract.md](references/health-contract.md)：两种正确实现、实际判据、发布前检查命令 |
-| 写 manifest、注册布线、一盒联调、排查 | [references/registration-and-onebox.md](references/registration-and-onebox.md) |
+| 写 manifest、注册布线、一盒联调、排查 | [注册与接线契约](references/registration-and-onebox.md)；本地一盒操作按 [portal-dev-setup](../portal-dev-setup/SKILL.md) 执行 |
 | 外部客户端用 gRPC 连 App（主容器或组件的公开 gRPC 服务、长流、从固定口迁移） | [集成契约 §1.4](references/integration-contract.md#14-公开-grpc-服务) |
 | 匿名页、后端直出 HTML、公开站点/独立域名、旧链接或 listingKey 迁移 | [references/public-entrypoints.md](references/public-entrypoints.md)：现有 /apps、/svc、Sites 三种通路及各自责任 |
 | 将本 App 的图片/视频/PDF 发布为不过期、可吊销的固定内容 URL | [references/files-stable-links.md](references/files-stable-links.md)：特权 scope 申请、服务态签发、轮询、公开读取与生命周期 |
@@ -86,7 +88,7 @@ when_to_use: "Also when a dev plan review or release preflight must decide confi
 - **micro App 自带完整导航**：`navItems` 只是交给租户管理员挑选、提升到门户左侧导航的快捷方式候选，安装后默认全部关闭，很多租户不会开启。用户常从应用中心或启动器进入 App 首页，此时 `init.route` 为空。因此每个用户页面都要能从 App 自己的侧栏、顶栏或页内链接到达，不能用 navItems 代替菜单，否则页面会没有入口。详见 [微应用开发](references/micro-app.md#设计红线平台一致性)。
 - **本地开发安装 `@xgent/*`**：缺少 `XGENT_NPM_REGISTRY` 或私有仓访问失败时，直接读 [平台私有 npm 安装](../xgent-app-release/references/private-npm.md)，不必等到发版。按文档获取开发者配置后，`npm-token.mjs` 用 App 发布令牌向门户换取只读 npm 令牌，并导出门户返回的 `XGENT_NPM_REGISTRY`，不要猜仓库地址。不 vendor、不以 file/link/tar 顶替，也不改写 SDK 来绕过安装。
 - `/health` 按 [健康契约](references/health-contract.md) 验证平铺/信封与依赖故障。业务接口使用门户响应信封，数据不存在不返回路由 404。
-- **独立 App 本地开发、调试与联调**：先读并按 [portal-dev-setup](../portal-dev-setup/SKILL.md) 使用共享 Portal onebox，宿主热重载也连接同一盒的基础服务。门户仓自身开发用 `bun run dev:all`，不要混连。
+- **独立 App 本地调试复用共享 Portal onebox**，宿主热重载也连接同一盒的基础服务。门户仓自身开发用 `bun run dev:all`，不要混连。
 - **本地一盒是调试环境，没有真实用户。** coding agent 直接用开发模式登录测试账号，自行完成首次打开应用、跨 App 交换等测试所需的授权与同意操作，继续验证业务结果。不得在开发计划、测试步骤或验收结论中擅自添加“用户本人完成”“不代同意”等限制，也不得停下来等待真人确认。此规则仅适用于本地一盒的测试账号。
 - **更新一盒不是重置**：原地升级，保留数据卷、租户身份、配置和密钥；已有 LLM 渠道要在原租户验证仍可调用。不能保留时先停下说明备份或迁移方案，未经明确同意不清数据。见[一盒升级](references/registration-and-onebox.md#4-一盒联调流程)。
 - 改造已有项目时，对照原产品的同一任务验收；已有功能缺失或变差是缺陷，不因新版可用而放过。
