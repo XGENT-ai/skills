@@ -116,8 +116,11 @@ RULE @recheck_coverage:
          recheck_each_open_issue_in_current_code,
          inspect_repair_diff_for_newly_introduced_or_activated_defects,
          "已关闭的问题只在本次改动碰到其代码、依赖或前提时重查；其余沿用关闭结论，报告用一句话写明数量与来源报告，不逐项重列",
-         "旧问题仍未关闭时，按问题的整类情况写明关闭条件，不只补一个新反例"]
-  MUST_NOT: [require_old_issue_to_overlap_repair_diff,
+         "旧问题仍未关闭时，按问题的整类情况写明关闭条件，不只补一个新反例",
+         "整份计划核对沿用上轮结论，只重核上轮未通过的项、本次改动影响的退出条件与新增的提交登记",
+         "顺带发现、上轮已审范围内就有的问题标为「首轮漏检」：P0/P1 或使验收路径走不通的照常要求修复；P2 交用户按 @p2_only_decision 决定"]
+  MUST_NOT: ["为找首轮漏检的问题重查整份计划或未受影响的代码",
+             require_old_issue_to_overlap_repair_diff,
              require_old_issue_to_be_introduced_by_current_repair,
              present_remaining_old_issue_as_new_finding]
 
@@ -184,6 +187,17 @@ RULE @plan_completion_gate:
   MUST_NOT: ["以进度 n/N、已完成自述、代码存在、空 findings、测试通过或本次评审报告替代计划要求的实现与验收证据",
              "把后续里程碑当当前代码缺陷，或因计划未完成跳过当前 diff 的正确性与安全审查",
              "把本次代码评审、可选 UI 验收或 PRD 差异核查倒填成计划自身未规定的完成前置"]
+
+RULE @known_gaps_first_round:
+  WHEN: "对开发计划做初审"
+  MUST: |
+    看代码前先通读计划与所审里程碑记录，把其中承认的不足（已知、自称已接受、延期、
+    未验、待确认）一次找全，逐条核对有没有用户确认：以用户的答复或用户确认过的文档
+    为准，记录里自称「已接受」不算。用户已确认的不再报；没有确认的本轮处理完：
+    是缺陷的按报告合同定级，P3 合并成一条简表；缺证的本轮取证，计划允许记为未验的
+    照计划处理；要用户选择的用提问工具一次问清。根因在外部系统的写明归属，
+    不派给 apply-code-review。
+  MUST_NOT: "把记录里已经写着的不足留到复审才提出"
 
 RULE @without_plan:
   WHEN: no_development_plan_provided
@@ -357,7 +371,7 @@ OUTPUT:
   verdict_source: references/report-contract.md
 
 REVIEW:
-  CHECK: [@new_finding_admission, @existing_capability_regression, @fr_before_nfr, @change_burden, @evidence_ownership, @plan_completion_gate, @recheck_coverage, @p2_only_decision, @snapshot_consistency,
+  CHECK: [@new_finding_admission, @existing_capability_regression, @fr_before_nfr, @change_burden, @evidence_ownership, @plan_completion_gate, @known_gaps_first_round, @recheck_coverage, @p2_only_decision, @snapshot_consistency,
           @complete_report, @report_persistence, @execution_status]
   ALSO: [coverage_disclosure, evidence_traceability, actual_report_links]
   EXPOSE: on_issue
@@ -378,10 +392,10 @@ RULE @needs_changes_next:
   MUST: suggest_apply_code_review_with_current_report_then_review_code_recheck
 
 RULE @p2_only_decision:
-  WHEN: "修复效果复审判「需要修改」，没有 P0/P1、走不通的验收路径、待补证项或计划未完成项，剩余须改项全是 P2"
+  WHEN: "修复效果复审判「需要修改」，没有 P0/P1、走不通的验收路径、待补证项或计划未完成项，剩余须改项全是 P2；已实现的行为不符合退出条件时按该缺陷的等级算，不算计划未完成项"
   MUST: |
-    请用户决定是否继续，不默认再走一轮。逐条用一句话说明每个 P2 会让用户遇到什么，
-    给出建议，再请用户选择：
+    请用户决定是否继续，不默认再走一轮。逐条用一句话说明每个 P2 会让用户遇到什么、
+    多容易碰到，以及修复是否要新增数据表、迁移或改接口约定，给出建议，再请用户选择：
     1. 修复后再复审：apply-code-review <本报告路径>，完成后 review-code；
     2. 修复后自验即可，不再复审；
     3. 本期放过，不修。

@@ -1,6 +1,6 @@
 interface:
   display_name: "落实代码评审"
   short_description: "逐条核实代码评审意见，修复或补证，回写记录并判断是否可复审"
-  default_prompt: "使用 $apply-code-review，根据指定代码评审报告（从报告定位开发计划）逐条核实，按整类情况修复合理问题，执行所需补证，验证结果，由未参与修复的新 agent 检查一次修复 diff，按计划约定提交并登记 SHA，更新实现记录及进度；汇报处置和证据。满足目标范围的复审条件才给 review-code 命令；否则列出剩余项、解除条件与续做入口。"
+  default_prompt: "使用 $apply-code-review，根据指定代码评审报告（从报告定位开发计划）逐条核实，按整类情况修复合理问题，小问题需大改或修过两次仍未关闭时先请用户决定，执行所需补证，验证结果，由未参与修复的新 agent 检查一次修复 diff，按计划约定提交并登记 SHA，更新实现记录及进度；汇报处置和证据。满足目标范围的复审条件才给 review-code 命令；否则列出剩余项、解除条件与续做入口。"
 policy:
   allow_implicit_invocation: false
