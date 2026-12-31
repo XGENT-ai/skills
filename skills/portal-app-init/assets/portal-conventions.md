@@ -118,6 +118,11 @@ RULE @portal_ui_acceptance:
              typecheck_lint_test_build_or_diff_replaces_browser,
              claim_ui_verified_without_browser_evidence]
 
+RULE @portal_app_test_focus:
+  WHEN: "在 Portal 中测试 App，且进入 App 后宿主侧边栏仍展开"
+  UNLESS: "测试需要使用宿主导航或验证侧栏展开时的布局"
+  PREFER: "先点击 Portal 顶栏的「折叠导航」，收起宿主侧边栏，专注测试 App 区域。"
+
 RULE @portal_ui_select:
   WHEN: frontend_uses_native_select
   MUST: ["App 封装自己的 Select 组件，视图复用它。",
