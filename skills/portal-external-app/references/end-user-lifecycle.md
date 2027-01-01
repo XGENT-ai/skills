@@ -19,14 +19,16 @@ Content-Type: application/json
 从成功 Envelope 的 data 取 `access_token`，再 Bearer 调管理接口。Basic 只用于换票/自省，
 管理接口不直接收 Basic，也不收成员或终端用户 access。tenant 来自 `tenant_id`，owner 来自 `azp`；
 一般接口 body 的 tenantId/ownerAppKey 不能扩大范围，siteKey 必须落在该 owner 的 realm 内。
-共享 user-center 通行证也必须使用平台明确绑定该 owner 的服务身份，不能自报 owner。
+以下接口面向身份 owner。只是接入共享 user-center 通行证的 App 用 `passport.client`，
+见 [认证协议 §7](end-user-auth.md#7-一个-passport多个应用)，不能调用 `/api/v1/end-users*`。
 
 | scope | 能力 |
 | --- | --- |
 | `endusers.read` | 身份/业务引用/完整标识查询、会话读取与解析、主体资格、realm 登记、处置日志、导出与清理状态 |
 | `endusers.manage` | 建号、设/重置凭据、迁移、同步命令、删除；也覆盖会话撤销及封禁解封 |
 | `endusers.sessions` | 只撤销会话、封禁/解封；不含建号、改密、删除、迁移或命令 |
-| `endusers.clients` | 客户端登记及回调治理；manage 不能代替它 |
+| `endusers.clients` | owner 自己客户端的登记及回调治理；manage 不能代替它 |
+| `passport.client` | 接入 App 管理归属自己的客户端、读取与其有关的处置事实；不含任何 endusers.* 能力 |
 | `privacy.requests.read/manage/receipt` | 分别读参与请求进度、拉本 App 待办、交本 App 回执 |
 | `notification.external.contacts/send` | 分别管理本 App 外部联系依据、受理外部通知事件；不由成员 notification.send 替代 |
 
@@ -60,7 +62,8 @@ Content-Type: application/json
 `identifierKind` 可为 username/email/phone。邮箱 trim 后转小写；手机号只接受完整 E.164，
 不猜国家码；用户名按平台规则归一。精确查找不支持前缀/后缀/模糊，不返回墓碑，
 输入任一项非法整批拒绝；审计只记数量，不记明文或可反查摘要。
-归档保留容量，解封不恢复会话；直接建号/改密/归档等对 command-only owner 会被拒。
+归档保留容量，解封不恢复会话。声明了 `commandOnly` 的应用不能使用上表的建号、设凭据、归档和解封，
+见 [§3 仅命令写入](#仅命令写入)。
 
 `GET /realm` 的 `realmAllows:false` 要区分没声明、已撤销、越界；允许但 profile:null 表示尚未登记。
 同一注册信息可在用户中心自检卡查看。返回配置不包含运行保留参数或 Apple 私钥。
@@ -89,8 +92,8 @@ POST /api/v1/end-users/commands/<operationKey>/finalize
 | revoke_sessions | 空对象 |
 
 operationKey 使用 1–128 位字母、数字、`._:-`；externalRef 为稳定业务引用。
-sequence 用于阻止迟到操作；同号同摘要回原命令，不同内容冲突，不能换号绕过。
-prepare 后现有身份即阻断、撤会话、推进凭据版本；新建仅预留候选 ID 和容量，不产生可登录账号。
+sequence 可省略；要用它阻止迟到操作，就对同一 externalRef 从 1 起递增，不大于已完成命令的序号会被拒（`CONFLICT`）。同号同摘要回原命令，不同内容冲突，不能换号绕过。
+prepare 后现有身份即阻断、撤会话、推进凭据版本；新建仅预留候选 ID 和容量，不产生可登录账号；租户没有开通或用完 `portal.end_users` 时，这一步返回 `ENTITLEMENT_*` 错误，由平台管理员在控制台的套餐或该租户的权益里开通。
 abort 不恢复已经撤销的会话；finalized 不能 abort，逆向变更须新补偿命令。
 `GET /api/v1/end-users/commands` 列未终结项，接入方应持久续跑，不靠用户投诉发现卡单。
 
@@ -136,6 +139,23 @@ data 含 `endUserId,status,privacyRevision,cleanup,jobs,operations?`。
 operations 的每项含 operationKey、commandPhase、identity（active/blocked/deleted）、
 sessions（revoked）、notificationCleanup、appleRevocation、portalCleanup、updatedAt；
 前两种供应商/通知清理状态还可为 not_required。不要把 not_required 当作发送或撤权失败。
+
+### 仅命令写入
+
+业务状态与身份必须一起变更时，在清单里声明该身份空间只接受同步命令：
+
+```json
+{ "endUserRealms": { "mode": "fixed", "siteKeys": ["students"], "commandOnly": true } }
+```
+
+- 获批后立即覆盖本应用的全部租户和站点，不需要重装。启用和显式改为 `false` 都要审批。
+- 省略 `commandOnly` 或整个 `endUserRealms` 时保留已生效的值；从未声明时为 `false`。
+- `endUserRealms: null` 只撤销身份空间，不解除这项限制；重新声明身份空间后它仍然有效。
+- 生效后，`POST /api/v1/end-users`、`/<id>/credential`、`/<id>/archive`、`/<id>/unarchive`，以及用户中心的封禁和解封，
+  一律返回 HTTP 403、`error.code=FORBIDDEN`，不产生任何变更。持有 `endusers.manage` 也一样。
+- 同步命令（含批量）、`/migrations/import`、删除、撤销会话和本人认证不受影响。用户中心会禁用封禁按钮，并说明原因。
+
+启用前先确认自己的后端已改走命令，并在获批后实测上述入口返回 403。
 
 ## 4. 存量迁移
 
@@ -225,6 +245,13 @@ completed_with_retention。超期待办会升级给租户 active 管理员。不
 游标单调但不连续，未知 action 忽略；事实可长期补拉，不能因跳号报丢数据。
 满页 nextAfter 为末条游标、短页为 null；追平时仍持久保存最后已处理游标，不能重置成起点。
 scope 是动作相关对象，字段须按 action 解释；命令/基线变体可增加字段，不能要求每条都有全部字段。
+
+接入共享通行证的 App 改用 `GET /api/v1/passport/clients/<clientId>/journal`（`passport.client`），格式与游标相同，
+只含登录过该客户端的用户：subject_deleted、subject_archived、subject_unarchived、sessions_revoked、
+credential_invalidated、account_deletion_prepared、account_deletion_aborted，以及本客户端会话的 session_revoked。
+scope 仅 session_revoked 带 sessionId，其余为空对象。首次同步可能读到用户登录本 App 之前的旧事实，
+会话类事实以自省结果为准，不直接清除登录。
+
 当前已知处置及消费含义：
 
 | action | 关键 scope 字段（按实际记录提供） | App 如何处理 |

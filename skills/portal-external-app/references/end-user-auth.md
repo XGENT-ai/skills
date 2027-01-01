@@ -6,7 +6,11 @@
 
 ## 1. 登记与发现
 
-租户在用户中心维护 profile；App 后端持 `endusers.clients` 登记客户端：
+租户在用户中心维护 profile。客户端登记分两种：
+
+- **接入共享的 `user-center` 身份空间**（App 自己不是身份 owner）：按 [§7](#7-一个-passport多个应用) 办理，
+  由租户管理员添加接入，App 后端持 `passport.client` 登记回调。
+- **App 自己是身份 owner**：App 后端持 `endusers.clients` 登记，如下：
 
 ```http
 POST <portal-origin>/api/v1/end-users/clients
@@ -34,6 +38,8 @@ revision，冲突处理后再试；已有客户端不能改绑 profile 或 kind�
 可登记反向域名形式的 scheme；Web 必须 HTTPS。回调精确匹配，拒绝通配符、userinfo、fragment、
 以及占用 `code/state/error` 的查询参数；不要套用成员的回环 HTTP 例外。
 
+该端点不能修改有接入应用归属的客户端（返回 CONFLICT），它建出的客户端之后也不能转给别的应用。
+
 从认证源获取：
 
 ```text
@@ -43,7 +49,7 @@ GET <auth-origin>/api/public/end-user-auth/clients/<clientId>
 成功 Envelope 的 data 包含 `protocolVersion`、`clientId`、`authorizationEndpoint`、
 `tokenEndpoint`、`refreshEndpoint`、`logoutEndpoint`、`targetedTicketEndpoint`、`methods`、
 `pkceMethods:["S256"]`、`responseModes:["query"]`、`codeTtlSeconds:60`、`reauthSupported`。
-未知/停用客户端、停用 profile、host 不符回 `200 {ok:true,data:null}`。
+未知/停用客户端、停用 profile、客户端所属的接入应用已卸载或停用、host 不符回 `200 {ok:true,data:null}`。
 按元数据 methods 判可用方法（password/apple）；不能从协议版本推断供应商已配通，
 也不能从 reauthSupported 推断所有重新认证用途均已上线。
 
@@ -91,6 +97,7 @@ grant_type=authorization_code&client_id=example-web&redirect_uri=<同一回调>&
 ```json
 {
   "protocolVersion": "enduser-auth-v1",
+  "clientId": "example-web",
   "endUserId": "<主体UUID>",
   "ownerAppKey": "<身份owner>",
   "siteKey": "customers",
@@ -123,11 +130,13 @@ Content-Type: application/json
 - `active=true`、`kind=enduser`、`credential_type=tdt`，且 `exp` 未过期；
 - `end_user_id=principal_id`，与已绑定应用会话的主体相同；`session_id` 有效；
 - `tenant_id/owner_app_key/site_key` 与登记值一致；
+- 同一 profile 有多个客户端时，`client_id` 等于自己的客户端。它是建立会话的客户端，刷新不改变；
+  `null`（直接登录或字段上线前建立的会话）按不是自己的处理，让用户重新登录；字段缺失是门户版本不支持，按服务未就绪；
 - `aud=listingKey=azp=owner_app_key`，`scopes=[]`；
 - `user_id/role/groups/permissions` 为 null，`bypass/isPlatformAdmin=false`。
 
-HTTP 自省字段为 `end_user_id/session_id/owner_app_key/site_key`；SDK 上下文对应
-`endUserId/sessionId/ownerAppKey/siteKey`。成员票、服务票即使 active 也不能替代。
+HTTP 自省字段为 `end_user_id/session_id/owner_app_key/site_key/client_id`；SDK 上下文对应
+`endUserId/sessionId/ownerAppKey/siteKey/clientId`。成员票、服务票即使 active 也不能替代。
 files 定向票不能当 owner access 登录。仅解 JWT 或相信浏览器提交的主体都不构成认证。
 
 TS 后端使用 `@xgent/portal-server-sdk`，仅在具名终端用户端点配置
@@ -151,7 +160,7 @@ TS 后端使用 `@xgent/portal-server-sdk`，仅在具名终端用户端点配�
 | 定向票 | 同前缀 `POST /token`，Bearer 终端用户 access，JSON `{"target":"owner"}` 或 `{"target":"files"}` | 只能选平台白名单 target；files 仅 files.read，仍需逐文件业务授权 |
 
 access 当前为 15 分钟，refresh 为 30 天滑动并轮换；始终使用实际 expiresIn。
-sessionId 只在设备会话创建时给出，刷新不改变也不再返回。应用设备退出不清认证域的托管
+endUserId、sessionId、clientId 只在设备会话创建时给出，刷新不改变也不再返回。应用设备退出不清认证域的托管
 浏览器会话，因此退出后再登录不能代替重新认证。管理员全部下线会连托管浏览器会话一起失效；
 单会话撤销不影响其他设备。
 
@@ -204,3 +213,58 @@ body 含 `tenantId,ownerAppKey,siteKey,identifierKind,identifier,password,device
 
 JSON 成功为 `200 {ok:true,data}`；业务失败为 `200 {ok:false,error}`，按 error.code 处理。
 400/401/403/429 和服务故障另按传输/鉴权语义处理；404 只表示路径不存在。
+
+## 7. 一个 Passport，多个应用
+
+多个 App 接入同一个 `user-center` 身份空间：用户只有一个账号，在认证域登录一次，
+每个 App 有自己的客户端、会话和业务数据。
+
+1. manifest 声明 `privilegedServiceScopes:[{"scope":"passport.client","reason":"..."}]`；
+   服务账号另需 `client_credentials` 与 `token.introspect`。不声明 `endUserRealms`，不申请 `endusers.*`。
+2. 平台批准，App 安装到租户。
+3. 租户管理员先给自己分配用户中心角色，再到「用户中心 → 托管登录」展开身份空间，点「添加接入应用」。
+   添加与重新启用都要求租户管理员身份加登记权限；clientId 由平台生成，此时回调为空，不能发起登录。
+4. App 后端用 scope 为 `passport.client` 的服务票列出客户端并登记回调。
+5. 按 §2～§5 登录、自省、刷新、退出与重新认证，并按下面的判据核对每张票。
+6. 轮询处置事实，清理本 App 的业务数据。
+
+| 接口（前缀 `<portal-origin>/api/v1/passport`） | 输入与结果 |
+| --- | --- |
+| `GET /clients` | `data.items[]`：`clientId,kind,name,status,redirectUris,protocolVersions,revision,tenantId,siteKey,authOrigin` |
+| `PUT /clients/<clientId>` | `expectedRevision` 及可选 `name,redirectUris,status:"disabled"`，省略的不变；回更新后的客户端 |
+| `GET /clients/<clientId>/journal?after=&limit=` | 登录过该客户端的用户的处置事实，见 [生命周期 §7](end-user-lifecycle.md) |
+
+租户与应用只取自令牌；客户端不存在、属于其他 App 或其他租户都回 `END_USER_NOT_FOUND`。
+丢回包后以原修订号和相同内容重提按成功处理。App 不能新建或启用客户端；卸载后不能发起新登录，
+已有会话不受影响，重装后沿用原客户端。
+
+**登录票判据**，换码后的自省与每次请求共用：
+
+- 归属：租户、siteKey、client_id 等于自己的登记，owner 为 `user-center`；不符或 client_id 为 null 是 `not_mine`。
+- 用途：aud、listingKey、azp 都是 `user-center`，scopes 为空；归属相符而用途不符（如 files 定向票）是 `access_invalid`。
+- 换码后再核对用户与会话标识和回包一致，不一致不建立登录，并退出该会话。
+
+| 分类 | 什么时候出现 | App 怎么做 |
+| --- | --- | --- |
+| `invalid_callback` | state 不符或回调参数不对 | 重新发起该流程，保留登录 |
+| `access_denied` | 用户在托管页取消 | 回到原页面，保留登录 |
+| `grant_invalid` | `INVALID_GRANT`，或换码结果、证明核对不符 | 重新发起该流程，保留登录 |
+| `access_invalid` | 校验时票无效、过期、主体或用途不符；申请重新认证返回 401 | 先刷新，再重试一次 |
+| `reauthorize` | 没有已存凭据；刷新返回 401 | 清除登录，重新登录 |
+| `not_mine` | 票不属于本 App 的客户端 | 清除登录，重新登录 |
+| `logout_unconfirmed` | 退出返回 401 | 保留待撤销任务并核对 |
+| `rate_limited` | HTTP 429 或业务错误 `RATE_LIMITED` | 稍后重试，保留登录 |
+| `unavailable` | 超时、断线、5xx、坏响应、`END_USER_AUTH_UNAVAILABLE`、自己的服务账号被拒 | 稍后重试或检查配置，保留登录 |
+| `rejected` | 其余 4xx 与业务错误 | 按原错误码处理，保留登录 |
+
+同一 sessionId 的刷新，与退出时移走凭据的操作，用同一把锁串行。刷新：取锁后读最新凭据，access 已被别的请求换过就直接用，
+否则请求一次、持久保存后放锁；断线用同一凭据再试一次。退出：取锁后把最新 refresh 存为待撤销任务并移除登录凭据，
+持久保存后放锁，再请求 logout；只有 `ok:true` 且 `done:true` 才删任务。
+
+换码过程中遇到 `rate_limited` 或 `unavailable` 时授权码可能已用掉，重新发起登录，不重试换码。
+
+TypeScript 后端用 `@xgent/portal-server-sdk` 的 `createPassportClient`，以上判据与分类已内置；安装前核对所装版本的
+CHANGELOG 含该导出。其他语言按本节与 `@xgent/shared` 夹具 `enduser-auth-v1.json` 实现：`passport` 下每个样例的 `expected` 是它应得的分类。
+
+删除整个通行证、改口令、封禁与代为撤销会话都不在 `passport.client` 内。注销 App 自己的账号用 `confirm_action`
+确认本人，只清理自己的业务数据。

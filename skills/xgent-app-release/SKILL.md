@@ -251,7 +251,7 @@ VER=1.4.2      # 地址、令牌、listingKey 都在 .xgent-registry.env 里，�
 3. **预检。** 先按 [portal-external-app 的配置归属四问](../portal-external-app/SKILL.md#配置归属必查)读完配置分层文档，逐项核对本次配置变更、待发 manifest 的全部 `requiredEnv`（含旧键）与实际读写代码。仅发后端或套件批次也要逐份核对。租户可配置项误入环境变量或归属未明时，指出具体键与修订建议，解决前不得发布。脚本通过不能代替此判断。
 
    `node "$SKILL_DIR/scripts/preflight.mjs" --dist dist --version $VER --manifest deploy/portal/app.manifest.json`
-   → 验收：脚本零 ✗ 退出。它把「构建看着成功、线上却坏」的几种成因一次性挡下（base 前缀、
+   → 验收：脚本零 ✗ 退出（`service` 型没有前端产物，唯一允许的 ✗ 是「产物目录不存在」）。它把「构建看着成功、线上却坏」的几种成因一次性挡下（base 前缀、
    根 `index.html`、包大小、dev 地址残留、版本号形状、令牌有效性，以及 manifest 的文案字段形状
    —— 见上面「文案字段」，那一类**发布成功、审批通过、线上显示 `[object Object]`**）。
    **本次含外部后端镜像时，还必须检查待发布镜像的 `/health`**：按 `portal-external-app` skill 的

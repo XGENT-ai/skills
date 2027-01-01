@@ -28,7 +28,7 @@ catalog 只收 manifest；旧版发布成功后会删归档。有 distDigest 不
 | `npx @xgent/release-cli` 取不到（`E404 … registry.npmjs.org/@xgent%2frelease-cli`） | **CLI 自己就在私有包仓上**，而这个 repo 的 `.npmrc` 没配 `@xgent:registry` —— 公共 npm 上当然没有 | `npm config get @xgent:registry`，是 `undefined` 就 `node "$SKILL_DIR/scripts/npm-token.mjs" --npmrc >> .npmrc` 再重试（SKILL.md 第 0 步）。**只有**换令牌这步本身报 `NPM_REGISTRY_NOT_CONFIGURED`（平台侧没配）才用 `curl` 兜底，能力完全等价（见 `publish-api.md` §2） |
 | App 代码 `bun install` / `npm install` 装 `@xgent/*` 报 E404 / 401，或私有仓上没有要的那一版 | E404 指向 `registry.npmjs.org` ⇒ `.npmrc` 没配；401 ⇒ 只读令牌过期（≤12 h）；版本不存在 ⇒ 那一版还没发布 | 前两种回 SKILL.md 第 0 步（没有 `.xgent-registry.env` 就停下，请开发者去「开发者应用」生成配置文件）；版本不存在就停下找平台团队发布。**任何一种都不许 vendor**：不拷产物或源码进仓、不用 `file:` / `link:` / tar 依赖 |
 | 缺少应用标识 | 没传 `--key`，配置文件里也没有 `LISTING_KEY` | 二选一，见 `publish-api.md` §0 |
-| 缺少发布令牌 / 令牌形状不对 | 没设 `XGENT_RELEASE_TOKEN`、也没传 `--token`；或把别的令牌拿来了 | 令牌以 `xrel_` 开头。**别写进配置文件**——CLI 会告警并忽略 |
+| 缺少发布令牌 / 令牌形状不对 | 没设 `XGENT_RELEASE_TOKEN`、也没传 `--token`；或把别的令牌拿来了 | 令牌以 `xrel_` 开头。写进 `.xgent-registry.env`（权限 600、不进 git）或用环境变量，见 SKILL.md「为什么令牌可以落盘」 |
 | 卡几分钟后 `fetch failed` / 上传超时，产物只有一两 MB | **本机配了代理，而 Node 内置 `fetch` 不读它**——直连跨境上行实测约 10 KB/s | 环境里有 `HTTPS_PROXY` / `HTTP_PROXY` 就是它。升到 `@xgent/release-cli` ≥0.6.0（检测到代理会带 `NODE_USE_ENV_PROXY=1` 重启自身）；Node 既不是 ≥22.21 也不是 ≥24 时按 `publish-api.md` §2 用 curl 兜底 |
 | `门户网关返回 502`（或任何 ≥500） | **传输层故障，不是内容被拒**——反代/网关把连接切了，门户那边没留下任何痕迹（无提案行、无审计、产物未动） | 看 CLI 打出的已传字节与实测速率：速率低得离谱就是上面那条代理问题；速率正常则是门户侧的事，带上时间点找平台管理员 |
 | `tar 不可用` | 构建镜像太精简 | 装 tar，或自己打好包用 `--dist dist.tgz` 传现成的 |

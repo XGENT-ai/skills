@@ -45,7 +45,7 @@
   交付判据见 [公开入口](public-entrypoints.md)。
 - **后续版本**：对方 CI 自助（`xgent-app-release` skill）——无治理变更自动通过，
   治理变更进「发布审核」等平台批准。
-- **安装 scope 同步**：外部 listing 自动发布、重试、版本或品牌图同步保留现存安装 scopes，不自动增加新 scope；租户管理员须显式调用 `POST /api/admin/market/listings/:key/update` 取得当前获批 scopes（安装版本已相同也可调用）。新安装取得 listing scopes；门户内置定义同步仍 union。
+- **安装 scope 同步**：清单 `scopes` 的增减获批后随发布到达已装租户，租户关闭过的不恢复，成员自行同意后令牌才带新权限；`providedServiceScopes` 的新增不自动启用。完整规则见 [manifest 与 ACL §1](manifest-and-acl.md)。
 - **scope 三规则**：平台基础 scope ∪ 自己命名空间（含连字符→下划线变体）∪ 已声明 `exchangeTargets` 的目标命名空间；越界 `VALIDATION_FAILED`。
 - **secret 一致红线**：平台落库的服务账号 secret 与镜像 env 里的必须一致；漂移时门户自省回 HTTP 200 + `SECRET_INVALID`，资源服务按契约回 503（界面上也可能表现为「跨应用授权缺失」），排查先 sha256 比对两侧。
 

@@ -8,9 +8,12 @@ Manifest 的权威载体是一条**市场清单（marketplace listing）**。安
 
 清单升级怎样到达**已安装**的租户（新安装总是取获批清单的当前值）：
 
-- **发布提案批准后自动同步**：`aclManifest` 整份替换，并为受影响租户补齐内置 `member` 基线（只补新的 `defaultForMember` 授予，不收回管理员手工改过的授予）；`navItems` 只按 `id` 补新增项，已存在项的 label/icon/path 不更新；`scopes` 保持安装时的快照，不自动扩大。
-- **新增 scope 与已有导航项的修改**要等租户管理员执行应用更新（`POST /api/admin/market/listings/<listingKey>/update`）：它把开发者字段（含 `scopes`、`navItems`）重拷为清单当前值，运营字段不动，并再对齐 member 基线。所以新版代码要容忍租户仍停在旧 scope 集合上，按令牌实际带的 scope 降级。
-- 本地一盒 `register-app` 注册时，只有清单声明了 `logoUrl` 才自动同步已装租户；否则改完 ACL 或 navItems 后同样要执行上面的应用更新。
+- **发布提案批准后自动同步**：`aclManifest` 整份替换，并为受影响租户补齐内置 `member` 基线（只补新的 `defaultForMember` 授予，不收回管理员手工改过的授予）；`navItems` 只按 `id` 补新增项，已存在项的 label/icon/path 不更新。
+- **`scopes` 的增减同时到达**：新增项自动进入各租户的可申请范围，租户管理员关闭过的不恢复；每位成员下次打开应用或 OAuth 登录时自行同意，同意前令牌不含新权限。撤回项从安装和已有同意中一并去掉，以后再加回来时成员要重新同意。
+- **已有导航项的修改**要等租户管理员执行应用更新（`POST /api/admin/market/listings/<listingKey>/update`）：它把开发者字段重拷为清单当前值（租户明确关闭的 scope 除外），运营字段不动，并再对齐 member 基线。
+- **`providedServiceScopes` 的新增不自动启用**：已装租户由管理员在应用配置里逐项决定，新安装默认启用；撤回则立即从所有租户收回，见[服务令牌 §4.5](service-tokens.md#45-让其他应用在后台调用你)。
+- 租户可以关闭单项权限，成员也可能尚未同意新权限，所以代码始终按令牌实际带的 scope 降级，需要某项新权限时引导用户重新打开应用授权。
+- 本地一盒 `register-app` 注册时，只有清单声明了 `logoUrl` 才自动同步已装租户；否则改完 ACL 或 navItems 后同样要执行上面的应用更新（`scopes` 的增减不受此限，注册即同步）。
 
 ⚠️ **ACL Manifest 和 navItems 只能由应用自身声明**（自己的 `app.manifest.json`），租户管理员不能在注册表单手填。修改后提交完整清单发布提案，按治理要求审批，并核对已安装租户的同步结果。
 
@@ -27,6 +30,7 @@ Manifest 的权威载体是一条**市场清单（marketplace listing）**。安
 | `embedUrl` | iframe 源。生产同源托管为 `/apps/<key>/`。宿主自动放行它的源做 postMessage 握手；`allowedOrigins` **不是**清单字段，额外来源由管理员在应用配置里设 |
 | `scopes` | 申请的权限范围（最小够用——授权屏逐条展示，越多越劝退）。只能是平台基础 scope、本 App 命名空间（`<listingKey>.` 或中划线换下划线的前缀），或 `exchangeTargets` 里目标 App 的命名空间；SERVICE_ONLY scope 一律拒收。完整目录与文案以 `@xgent/shared` 导出的 `PLATFORM_BASE_SCOPES` / `SERVICE_ONLY_SCOPES` / `SCOPE_LABELS` 为准 |
 | `scopeLabels` | App 命名空间 scope 的同意页三语文案 |
+| `providedServiceScopes` | 供其他应用的后端在后台使用的权限及三语文案，不进成员授权屏，与 `scopes` 不能重名。治理档，由租户逐项启用；首次声明前须列全，见[服务令牌 §4.5](service-tokens.md#45-让其他应用在后台调用你) |
 | `navItems` | `{ id, label, icon, path }[]`，可由租户管理员提升到门户左侧导航的**快捷方式候选**，默认不显示。它不是 App 的导航菜单，App 内导航见 [微应用开发](micro-app.md#设计红线平台一致性) |
 | `helpEntry` | 版头帮助按钮的入口，可空字符串。`"/help"` = App 内路由（宿主置 `?r=`，自动通过档）／`"https://…"` = 外站文档（新标签 + `noopener`，治理档）。不声明就不出这枚按钮 |
 | `dashboardWidgets` | 可加到 Dashboard 的 Widget 声明（**顶层数组**；嵌套的 `dashboard.widgets` 门户从不读取、提交即拒）。契约见 [open-api-and-extensions.md §3](open-api-and-extensions.md#3-dashboard-widget应用动态) |

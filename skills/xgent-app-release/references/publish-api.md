@@ -141,7 +141,7 @@ curl -X POST "$XGENT_PORTAL_URL/api/market/release/<key>" \
 不能按「成员数 × 200 MiB」估。
 
 **定级唯一判据：这次提交有没有改变权限面。** manifest 里与当前 listing 相比有治理差异
-（scopes / aclManifest / dependencies / exchangeTargets / serviceScopes /
+（scopes / aclManifest / dependencies / exchangeTargets / serviceScopes / providedServiceScopes /
 privilegedServiceScopes / usageMetrics / serviceBaseUrl /
 seat* / scopeLabels / embedUrl / embedCsp / oauthDiscovery / type / 部署形态…，以及**任何门户不认识的字段**）
 ⇒ 提案 `pending` 等平台审批；只有版本/产物/镜像/展示字段的差异 ⇒ `auto_approved` 自动通过并应用清单/产物。
@@ -178,7 +178,7 @@ SERVICE_ONLY scope 写进 `serviceScopes`（申请要走 `privilegedServiceScope
 | `distFiles` | 产物顶层条目数 |
 | `distStores` | 落了哪些存储 |
 | `image` / `imageChanged` / `redeployQueued` | 镜像引用、是否变了、是否排了重部署任务 |
-| `delivery` | 新门户的本提案交付投影；旧门户可能没有该字段，不能据此确认网关 |
+| `delivery` | 新门户的本提案交付投影；旧门户可能没有该字段，不能据此确认网关。没有后端部署时 `delivery.backend.state` 为 `not_applicable`，以 `delivery.state: "applied"` 为完成 |
 
 ## 5. 应用与执行不是一个事务
 

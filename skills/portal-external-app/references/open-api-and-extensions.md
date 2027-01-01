@@ -165,8 +165,8 @@ HTTP 非 200 只留传输/认证/路由层：400 参数结构错、401 TDT 缺�
 
 | code | 场景 |
 | --- | --- |
-| `CONSENT_REQUIRED` | 宿主注入前用户未授权（或同意被子集 mint 收窄过） |
-| `EXCHANGE_CONSENT_REQUIRED` / `EXCHANGE_NOT_ALLOWED` | 跨应用调用未获用户授权 / 缺布线 |
+| `CONSENT_REQUIRED` | 宿主注入前用户未授权（或同意被子集 mint 收窄过）；令牌交换时用户对来源 App 的直接授权不含所需 scope |
+| `EXCHANGE_CONSENT_REQUIRED` / `EXCHANGE_NOT_ALLOWED` | 跨应用调用未获用户授权 / 缺布线或安装记录不唯一；交换的完整检查顺序见 [跨应用交换](app-exchange.md) |
 | `INSUFFICIENT_SCOPE` / `INSUFFICIENT_PERMISSION` | scope / ACL 不足（HTTP 403） |
 | `WIDGET_NOT_DECLARED` | 未声明该 Widget |
 | `NOTIFICATION_EVENT_UNKNOWN` / `NOTIFICATION_SCHEMA_INVALID` / `IDEMPOTENCY_CONFLICT` | 通知事件未声明 / 载荷不符声明 / 同一 `producerEventId` 内容不同 |
@@ -179,4 +179,4 @@ HTTP 非 200 只留传输/认证/路由层：400 参数结构错、401 TDT 缺�
 
 完整错误码表见 `@xgent/shared` 导出的 `ERROR_CODES` / `ERROR_MESSAGES`。
 
-用户在「已授权应用」里撤销某个 App：该用户对它的同意和它发出的跨应用交换同意一起删除，它签给该用户的 TDT 立即失效（已换出的目标令牌按短有效期自然过期）；之后再打开会重新走 `CONSENT_REQUIRED`，调交换目标会 `EXCHANGE_CONSENT_REQUIRED`。配了 webhook 的 App 收到 `consent.revoked`，只能当提示。
+用户在「已授权应用」里撤销某个 App：该用户对它的同意和它发出的跨应用交换同意一起删除，签给该用户、以它为受众的 TDT 与它已换出的目标令牌都在门户权威自省（每次现调 `/api/tokens/introspect`）上立即失效。资源服务何时拒绝取决于它自己的自省缓存：共享 SDK（及未改默认值的 Files）在配置了 `cache` 且未开 `strictIntrospection` 时默认正缓存 30 秒（`positiveCacheMs` 缺省 30,000 ms），默认配置下撤销前写入的缓存最迟在 30 秒内到期；`positiveCacheMs` 可调高（成员/服务票上限 55,000 ms、`enduser` 票 50,000 ms，且不超过令牌剩余有效期），例如设为 45,000 ms 时第 31 秒仍可能放行。成员 TDT 的 `getVersions` 版本复查只核对目标受众（`aud`）的版本计数、jti 吊销与 ACL epoch，撤销该 App 发出的跨应用同意并不推进已换出目标票（`aud=目标`）的这些计数，所以版本复查不会提前清掉这类缓存；`strictIntrospection: true` 或不配 `cache` 则不跨请求保留正缓存。验收「立即失效」直接查门户自省，资源端等待时限按实际缓存配置定。之后再打开会重新走 `CONSENT_REQUIRED`，调交换目标会 `EXCHANGE_CONSENT_REQUIRED`。只单独撤销「另一个 App → 它」时，它不能再换新票，但撤销前已换出的目标令牌可用到过期。配了 webhook 的 App 收到 `consent.revoked`，只能当提示。

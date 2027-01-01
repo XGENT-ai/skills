@@ -262,6 +262,8 @@ POST {API_BASE_URL}/api/v1/acl/check
 > 想让租户自己开凭证来调你的某条路（典型：日志/指标摄取），那条 scope 必须出现在 manifest 的
 > **`scopes`** 里。
 
+只给其他应用的后端用、不该让租户自建账号或成员拿到的权限，写进 `providedServiceScopes`，见[服务令牌 §4.5](service-tokens.md#45-让其他应用在后台调用你)。
+
 这不矛盾：`scopes` 是「这个 App 在这个租户能做的事」的清单，用户态与租户自助的服务态都从它派生；
 `serviceScopes` 是「**你的服务端**代表自己去调**别人**」的那一份，不属于租户可自助的范围。
 
