@@ -2,7 +2,7 @@
 
 先按 [配置分层](config-placement.md) 确定每个参数的归属。本参考用于镜像交付、迁移、必需环境变量与部署接线；运行时授权见 [集成契约](integration-contract.md)。
 
-品牌图：在开发者应用的 App 概览上传 SVG / PNG / WebP（≤2 MiB），取得门户平台存储的 `/api/assets/app-logo/<listingKey>/<sha256>.<ext>` URL，回填源清单 `logoUrl` 并递增版本。只能引用本 App 这一路径；外链、data URI、`/apps/<key>/` 图、查询串与其他 App key 均拒。`icon` 仍填命名字形，导航不显示品牌图；品牌图原比例原色展示，坏图回退字形。需要已配置的平台自用存储池与显式 `developer:action:branding.manage` + 维护者资格，租户 App 编辑者不能改此字段。
+应用图标：清单写 `"iconFile": "./brand/icon.svg"`（相对清单；SVG / PNG / WebP，≤512 KiB），release-cli ≥0.8.0 读出图片随清单提交，版本生效时由门户上传并同步到已安装租户；`icon` 仍填命名字形作回退。细则与 `logoUrl` 手工上传见 [应用图标](registration-and-onebox.md#应用图标iconfile)。
 
 ## 交付物评审 checklist（收外部团队东西时逐项验）
 

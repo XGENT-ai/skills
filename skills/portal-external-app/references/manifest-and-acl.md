@@ -13,7 +13,7 @@ Manifest 的权威载体是一条**市场清单（marketplace listing）**。安
 - **已有导航项的修改**要等租户管理员执行应用更新（`POST /api/admin/market/listings/<listingKey>/update`）：它把开发者字段重拷为清单当前值（租户明确关闭的 scope 除外），运营字段不动，并再对齐 member 基线。
 - **`providedServiceScopes` 的新增不自动启用**：已装租户由管理员在应用配置里逐项决定，新安装默认启用；撤回则立即从所有租户收回，见[服务令牌 §4.5](service-tokens.md#45-让其他应用在后台调用你)。
 - 租户可以关闭单项权限，成员也可能尚未同意新权限，所以代码始终按令牌实际带的 scope 降级，需要某项新权限时引导用户重新打开应用授权。
-- 本地一盒 `register-app` 注册时，只有清单声明了 `logoUrl` 才自动同步已装租户；否则改完 ACL 或 navItems 后同样要执行上面的应用更新（`scopes` 的增减不受此限，注册即同步）。
+- 本地一盒 `register-app` 注册时，只有清单声明了 `iconFile` 或 `logoUrl` 才自动同步已装租户；否则改完 ACL 或 navItems 后同样要执行上面的应用更新（`scopes` 的增减不受此限，注册即同步）。
 
 ⚠️ **ACL Manifest 和 navItems 只能由应用自身声明**（自己的 `app.manifest.json`），租户管理员不能在注册表单手填。修改后提交完整清单发布提案，按治理要求审批，并核对已安装租户的同步结果。
 
@@ -24,6 +24,7 @@ Manifest 的权威载体是一条**市场清单（marketplace listing）**。安
 | `listingKey` | 小写字母或数字开头，只含小写字母、数字、中划线，最长 63。门户自身路径段（`api`、`apps`、`console`、`admin` 等）和平台自有 App 的标识是保留字，申请时报 `KEY_RESERVED`。= TDT `aud`、PID 前缀，不可改 |
 | `name` / `tagline` / `desc` / `color` / `cat` | 展示信息 |
 | `icon` | 门户图标注册表里的名字（lucide 名，如 `file-question`、`git-branch`），选与功能对应、不与已装 App 撞的图标。清单只校验是字符串：写了注册表里没有的名字不会报错，宿主静默显示通用网格图标，需要的图标缺失时请平台补登记 |
+| `iconFile` | 应用自己的图标文件，写相对清单的路径；版本生效时由平台上传，替代 `icon` 字形显示。见 [应用图标](registration-and-onebox.md#应用图标iconfile) |
 | `type` | `micro`（iframe 嵌入，本 skill 场景）/ `link`（独立站点）/ `native` / `service`（无前端）。缺省 `micro` |
 | `openModes` | 打开方式子集：`embed`（门户 iframe）/ `standalone`（从 `/open/<key>` 顶层打开）。省略 = `["embed"]`，`service` 省略为 `[]`；`service` 必须为空，其他类型不得为空。整组替换，治理档 |
 | `landingUrl` | `type: "link"` 必填：门户在新标签打开这个绝对地址，不嵌入、不代理、不握手、不注入 TDT；需要用户身份时站点自己走 OAuth 授权码（`redirectUrls` / `publicClient`，见 [原生客户端](native-clients.md)）。只收 https（http 仅限 `localhost`/`127.0.0.1`/`[::1]`），不得含用户名或口令。治理档 |
