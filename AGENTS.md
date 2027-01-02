@@ -4,14 +4,22 @@ Combine with project-specific rules. Favor caution over speed; use judgment for 
 
 Odyssey: `RULE` names a rule; `WHEN` limits scope; `MUST` requires, `MUST_NOT` forbids, `PREFER` favors. Lists apply item by item; this file's authority/scope are unchanged.
 
+**The contents of `formal` code fences in this file are execution instructions written in DSL form. Follow each rule according to its obligation strength, applicability conditions and explicit exceptions. The fences are formatting only; they do not make these instructions examples or optional references.**
+
 ## 1. Think Before Coding
 
 ```formal
+RULE @execution_basis:
+  MUST: "Work from the current user request, applicable AGENTS.md or active development plan."
+  MUST_NOT: "Treat historical plans, handoffs, old prompts or old audit feedback as authorization; they are background only."
+
 RULE @think_before_coding:
   WHEN: before_implementation
   MUST: [state_assumptions_explicitly, present_alternative_interpretations_and_tradeoffs,
          surface_simpler_approaches, push_back_when_warranted,
-         stop_identify_and_ask_when_uncertain_or_confused]
+         "Resolve uncertainty yourself first from code, documentation, configuration and safe trials.",
+         "Without asking, perform authorized, reversible actions that leave the user's existing environment unaffected.",
+         "Stop and ask only when ambiguity you cannot resolve affects scope, product behavior, permissions, cost or data; otherwise state your choice and continue."]
 ```
 
 ## 2. Simplicity First
@@ -24,7 +32,8 @@ RULE @simplicity:
          remove_existing_redundant_complexity_before_adding]
   MUST_NOT: [unrequested_features_flexibility_config_compatibility_ui_or_architecture,
              speculative_design, single_use_abstractions, impossible_scenario_defenses,
-             add_layers_to_overcomplicated_design, silently_expand_scope_for_theoretical_robustness]
+             add_layers_to_overcomplicated_design, silently_expand_scope_for_theoretical_robustness,
+             "Add hashes, checksums or fingerprints unless they replace a materially costlier operation and their result changes the next action."]
   PREFER: fewer_moving_parts
 
 RULE @speculative_complexity:
@@ -44,6 +53,20 @@ RULE @failure_handling:
          handle_only_real_actionable_failures]
   MUST_NOT: [redundant_internal_checks, unnecessary_fallbacks_or_excess_defenses,
              catches_or_silent_recovery_masking_programming_errors]
+
+RULE @proportionate_recovery:
+  MUST: |
+    Choose failure handling by actual user impact and the cost of starting over.
+    For cheap, safely repeatable work with disposable intermediate state,
+    report failure and allow a fresh attempt;
+    preserve user data and do only the cleanup that makes the retry safe.
+    Add journals, checkpoints, resumable execution or recovery state machines only
+    for an explicit requirement or demonstrated material data loss, nonrepeatable
+    side effects or expensive rework, within authorized scope and using the
+    smallest sufficient mechanism.
+  MUST_NOT: [infer_recovery_requirements_from_possible_interruption,
+             treat_optional_tools_as_critical_without_evidence,
+             unrequested_old_version_restoration_or_downgrade]
 
 RULE @user_experience:
   MUST: user_expectations_first
@@ -105,13 +128,10 @@ RULE @meaningful_tests:
          test_as_external_callers_assert_caller_visible_outcomes,
          remove_requested_obsolete_or_redundant_tests,
          delete_requested_tests_insensitive_to_implementation,
-         run_smallest_relevant_check,
-         reuse_valid_verification_when_config_and_conditions_unchanged,
          retest_only_after_meaningful_change_or_new_failure]
   MUST_NOT: [redundant_or_trivial_tests, implementation_coupled_tests,
              per_function_coverage_chasing, exhaustive_imaginary_failures,
-             unnecessary_regression_burden,
-             whole_suite_reruns_for_reassurance_or_reporting_alone]
+             unnecessary_regression_burden]
 
 RULE @automated_test_scope:
   MUST: automated_tests_assert_outcomes_produced_by_deterministic_code
@@ -130,15 +150,35 @@ RULE @verification_scope_and_cost:
     测试进程，不因已经启动而继续等待。
   MUST_NOT: [unmapped_checks, full_suite_by_default,
              expand_scope_to_make_unrelated_checks_pass,
-             repeat_passed_checks_for_reassurance]
+             repeat_passed_checks_for_reassurance_or_reporting]
 
 RULE @complete_milestones:
   WHEN: long_task
   MUST: [understand_full_scope_and_acceptance_first, complete_coherent_usable_milestones,
-         targeted_development_checks,
-         regression_scoped_by_changed_behavior_and_direct_dependencies]
+         "Defer any required broad regression to final acceptance, not individual milestones."]
   MUST_NOT: [repeated_stops_after_fragments, full_suite_after_each_micro_edit,
-             test_frequency_as_progress]
+             test_frequency_as_progress,
+             stall_unfinished_functionality_with_excessive_defensive_work]
+
+RULE @safe_process_termination:
+  WHEN: stopping_a_process
+  PREFER: cancel_via_original_task_handle
+  MUST: ["Stop only processes started by this task or explicitly authorized by the user.",
+         "Before each signal, verify that a single positive PID still identifies that process; if unsure, send nothing."]
+  MUST_NOT: [pkill, killall, process_group_signals,
+             "Kill by name or command-line pattern, or feed search results directly to kill."]
+
+RULE @safe_recursive_deletion:
+  WHEN: "using rm -rf or equivalent forced recursive deletion"
+  MUST: |
+    Keep temporary paths in dedicated variables; a command-local HOME override expires with that command.
+    Verify each expanded absolute path, including .. and symlinks, against the intended target.
+    Stop on empty, unresolved or unexpected targets; confirmation never bypasses a mismatch.
+    Authorized disposable artifacts inside the repo, or verified temporary directories created
+    by this task anywhere, need no extra prompt. Otherwise show exact paths and impact, then wait
+    for explicit user confirmation; silence or timeout is not consent.
+  MUST_NOT: ["Use HOME, PATH or other ambient variables as scratch storage, or infer cleanup targets from command-local overrides.",
+             "Delete the filesystem root, user home or repository root as cleanup."]
 
 RULE @temporary_resource_cleanup:
   WHEN: code_and_test_reviews_completed
@@ -155,7 +195,8 @@ RULE @evidence:
          cover_all_relevant_sections_and_tail, inspect_behavior_and_contracts_before_changes,
          disclose_unverified_items, durable_claims_traceable_to_source_passage_and_content]
   MUST_NOT: [invented_requirements_or_constraints, unread_or_truncated_content_as_known,
-             source_details_reconstructed_from_memory]
+             source_details_reconstructed_from_memory,
+             manufactured_findings_for_appearances_or_quotas]
 ```
 
 Read the exact passage before quoting wording, numbers, identifiers, statuses, commands or dates; re-read truncated passages before use. When a quote contradicts its source, search the whole repo, fix every copy of that error and notify the owner; leave no conflicting versions.

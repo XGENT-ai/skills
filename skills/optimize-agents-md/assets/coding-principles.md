@@ -10,7 +10,9 @@ RULE @execution_basis:
 
 RULE @think_before_coding:
   MUST: [state_assumptions_explicitly_before_implementation,
-         when_uncertain_or_confused_stop_identify_and_ask,
+         "Resolve uncertainty yourself first from code, documentation, configuration and safe trials.",
+         "Without asking, perform authorized, reversible actions that leave the user's existing environment unaffected.",
+         "Stop and ask only when ambiguity you cannot resolve affects scope, product behavior, permissions, cost or data; otherwise state your choice and continue.",
          present_competing_interpretations_and_tradeoffs,
          surface_simpler_approaches, push_back_when_warranted]
   MUST_NOT: silently_choose_or_hide_alternative_interpretations

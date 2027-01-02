@@ -98,7 +98,8 @@ RULE @principle_expression:
 RULE @principle_completion:
   MUST: [read_principle_material,
          semantically_check_all_rules_in_principle_material,
-         fill_only_missing_coverage, integrate_in_original_language_and_structure]
+         fill_only_missing_coverage, integrate_in_original_language_and_structure,
+         "Replace generic stop-and-ask-whenever-uncertain wording with the material's conditional rule; keep project-specific approval gates."]
   MUST_NOT: [duplicate_covered_principles, require_original_numbering_or_separate_sections_per_rule,
              drop_trust_boundary_validation_under_internal_contract_trust,
              omit_necessary_work_under_do_less,
