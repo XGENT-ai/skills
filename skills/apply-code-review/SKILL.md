@@ -1,7 +1,7 @@
 ---
 name: apply-code-review
-argument-hint: "<代码评审报告> [开发计划] [上轮报告/处置记录] [修复/仅复核] [问题ID/里程碑]"
-description: 用于按代码评审报告及其开发计划落实修复、执行补证或复核修复效果；不用于初次评审、仅改计划或无评审输入的计划实施。逐条核实修复，按计划约定提交，回写处置与证据。
+argument-hint: "<code review report> [plan] [prior report/disposition record] [repair/verify only] [issue IDs/milestone]"
+description: "Apply a code review report: fix issues, gather evidence or verify fixes. Not for initial review, plan-only edits or implementation without a review. Verify each finding, commit per plan and record outcomes and evidence."
 disable-model-invocation: true
 ---
 
@@ -316,7 +316,8 @@ RULE @review_handback:
       版本有效，所需回写和约定提交已完成。整份计划还须核对全部里程碑、退出条件
       和约定的最终提交登记；`n/N` 满额或计划标记 `Ready` 不能代替这些证据。
       此时才给按当前客户端写法（如 Codex `$review-code`、Claude Code `/review-code`）、
-      带实际路径和范围的命令；由独立复审判定是否通过验收。若无实质变化，
+      带实际路径的命令：整份计划用 `review-code <计划路径>`，不附报告里的 SHA 范围、
+      修复增量或问题 ID；局部评审保留指定范围。由独立复审判定是否通过验收。若无实质变化，
       按 @no_change_no_noise 不重复推荐新轮次。
     - 暂不可复审：列明剩余项、由谁处理、解除条件与续做入口，不附复审命令（即使
       注明「解除后再跑」）。本技能负责的事项解阻后继续用同一份报告 `apply-code-review`，

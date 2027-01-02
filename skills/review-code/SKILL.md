@@ -117,7 +117,7 @@ RULE @recheck_coverage:
          inspect_repair_diff_for_newly_introduced_or_activated_defects,
          "已关闭的问题只在本次改动碰到其代码、依赖或前提时重查；其余沿用关闭结论，报告用一句话写明数量与来源报告，不逐项重列",
          "旧问题仍未关闭时，按问题的整类情况写明关闭条件，不只补一个新反例",
-         "整份计划核对沿用上轮结论，只重核上轮未通过的项、本次改动影响的退出条件与新增的提交登记",
+         "整份计划复审沿用最近一次整份计划核对中仍有效的证据，结合其后各轮报告，只补核未通过、未覆盖或受改动影响的项及新增提交登记；即使上轮仅局部通过、此后没有新代码，也要完成 @plan_completion_gate，不能把局部结论当作整份计划结论",
          "顺带发现、上轮已审范围内就有的问题标为「首轮漏检」：P0/P1 或使验收路径走不通的照常要求修复；P2 交用户按 @p2_only_decision 决定"]
   MUST_NOT: ["为找首轮漏检的问题重查整份计划或未受影响的代码",
              require_old_issue_to_overlap_repair_diff,
@@ -178,7 +178,7 @@ RULE @plan_compliance:
              modify_plan_or_turn_code_review_into_plan_architecture_review]
 
 RULE @plan_completion_gate:
-  WHEN: "开发计划确定审查对象，且用户未限定里程碑、commit/range 或文件子集"
+  WHEN: "开发计划确定审查对象，且用户未限定里程碑、commit/range、问题 ID 或文件子集；计划模式自动推导的修复差异不是范围限制"
   MUST: ["读取计划当前范围的全部里程碑、退出条件、实施进度、完成记录及其链接证据，不只核对登记提交涉及的里程碑",
          "逐项核对所有必需交付与计划规定的验证门槛；有进度表时完成记录覆盖全部里程碑且 n/N 与状态一致，有提交列或最终提交约定时每个已完成行有可解析且当前分支可达的 SHA，无待提交",
          "核对相关证据是否覆盖计划版本与当前目标；能在评审边界内补齐的缺口仍按 @evidence_ownership 本轮补证",
@@ -387,6 +387,13 @@ RULE @acceptance_continuation:
          next_step_commands_use_current_client_skill_syntax_and_actual_paths]
   MUST_NOT: automatically_start_repairs_rechecks_ui_acceptance_or_prd_gap_review
 
+RULE @recheck_command:
+  WHEN: "报告或回复给出复审命令"
+  MUST: |
+    复审沿用本轮验收范围。整份计划用 review-code <计划路径>，由计划模式定位上轮报告
+    并推导修复差异；不要把 SHA、上轮目标..HEAD 或待修问题 ID 拼进命令，那会把
+    下轮限定为局部评审。局部评审保留用户指定的范围。
+
 RULE @needs_changes_next:
   WHEN: "验收判定为「需要修改」，且 @p2_only_decision 不适用"
   MUST: suggest_apply_code_review_with_current_report_then_review_code_recheck
@@ -406,6 +413,8 @@ RULE @p2_only_decision:
 RULE @passed_next:
   WHEN: "验收判定为「通过验收」或「用户豁免通过」"
   MUST: |
+    附计划的局部评审在判定后紧接着写明仅通过的范围、未验收整份计划、执行状态未改。
+    若整份计划仍在 In Review，另给整体验收入口 review-code <计划路径>，不要求重审已通过的局部。
     变更涉及界面且没有覆盖当前版本的 UI 验收通过时，可选 review-ui <计划路径>；
     计划来自 PRD 且 @plan_completion_gate 已确认整份计划完成时，可选
     review-prd-dev-gaps <计划路径>；
@@ -443,7 +452,7 @@ RULE @execution_status:
     报告落盘或豁免记录后，验收判定为「通过验收」或「用户豁免通过」写
     Review Passed，其他判定保持 In Review。值不变则不写。只改这一行，旧计划
     缺该行时在「计划状态」行后补一行；不提交，最终回复说明评审前后的值。
-  MUST_NOT: ["用户限定里程碑、commit/range 或文件子集时修改执行状态",
+  MUST_NOT: ["局部评审时修改执行状态",
              "仅聊天或不写文件时修改计划"]
 ```
 

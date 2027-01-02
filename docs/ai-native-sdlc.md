@@ -37,7 +37,7 @@
 | 写需求 | `prd` | 不替人决定 spec，不写实现方案和测试步骤（[skills/prd/SKILL.md](../skills/prd/SKILL.md)） |
 | 界面原型（可选） | `ui-prototype` | 不替用户确认设计，不改生产代码，不用模拟结果代替真实验收 |
 | 写计划 | `dev-plan` | 实施、goal 执行、续做、回写进度时不加载本 skill（[skills/dev-plan/SKILL.md](../skills/dev-plan/SKILL.md)） |
-| 审 | `review-prd`、`review-dev-plan`、`review-code`、`review-ui` | 不改原文，不实施，不写 SPMS |
+| 审 | `review-prd`、`review-dev-plan`、`review-code`、`review-ui` | 除整份计划代码评审回写执行状态外，不改原文，不实施，不写 SPMS |
 | 改文档 | `apply-doc-review` | 不重跑评审，不修代码，不写 SPMS（[skills/apply-doc-review/SKILL.md](../skills/apply-doc-review/SKILL.md)） |
 | 改代码 | `apply-code-review` | 报告是待核实主张，不是补丁指令 |
 | 人确认取舍 | `spec-human-decision` | 不代替质量评审，不实施；SPMS 写入仅限经用户同意提交决策终稿为项目报告 |
@@ -408,6 +408,8 @@ goal 是 coding agent 的持续执行机制，不是本仓 skill。显式启动�
 ```
 
 `review-code` 默认不改代码、不改进度、不提交。只给计划时，默认审计划登记的提交与当前未提交改动，并核对整份计划的全部里程碑、退出条件与最终提交；已有报告时复审修复效果。初审没有计划或其他明确目标且工作树干净时才询问，不擅自拿最近一次 commit（[skills/review-code/SKILL.md](../skills/review-code/SKILL.md) 第 1 节）。结论用 `patch is correct` / `patch is incorrect` / `inconclusive`（[skills/review-code/references/report-contract.md](../skills/review-code/references/report-contract.md)）。
+
+整份计划复审仍用 `/review-code <计划路径>`，由上轮报告推导修复增量。显式指定提交区间只验收该区间，不改执行状态。若局部通过后计划仍在 `In Review`，用整份计划命令补核未覆盖、未通过或受影响的部分；通过验收或用户豁免后回写 `Review Passed`。
 
 报告路径：有计划时，计划同目录的 `<计划名>.code-review.md`（[skills/review-code/references/report-contract.md](../skills/review-code/references/report-contract.md)）。
 
